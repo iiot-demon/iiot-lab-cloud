@@ -1,0 +1,24 @@
+name: insecure
+deployment: simulated_it_cloud
+status: deployable_with_prerequisites
+components:
+  cloud_broker:
+    transport: mqtt_tcp
+    encryption: none
+    authentication: anonymous
+    host_bind: 127.0.0.1_by_default
+  node_red:
+    listener: host_loopback
+    dashboard: /iiot
+  process_analytics:
+    model: isolation_forest
+    training: synthetic_normal_operations
+    controller_authority: none
+integration:
+  gateway_mqtt_topics: factory/ot/#
+  output_topic: factory/analytics/process
+  optional_gateway_forwarder: true
+restrictions:
+  - controlled_lab_only
+  - never_expose_to_public_internet
+  - model_not_safety_rated

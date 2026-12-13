@@ -1,0 +1,55 @@
+name: iiot-cloud-s1
+
+services:
+  cloud-broker:
+    image: eclipse-mosquitto:2.0
+    restart: unless-stopped
+    volumes:
+      - ./mosquitto/insecure.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-data:/mosquitto/data
+    ports:
+      - "${CLOUD_MQTT_BIND_IP:-127.0.0.1}:${CLOUD_MQTT_PORT:-1884}:1883/tcp"
+    healthcheck:
+      test: ["CMD", "mosquitto_pub", "-h", "127.0.0.1", "-t", "iiot/cloud/health", "-m", "ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  node-red:
+    build: ./node-red
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      FLOWS: flows.json
+    ports:
+      - "${NODE_RED_BIND_IP:-127.0.0.1}:${NODE_RED_PORT:-1880}:1880/tcp"
+    volumes:
+      - node-red-data:/data
+    depends_on:
+      cloud-broker:
+        condition: service_healthy
+
+  analytics:
+    build: ./analytics
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: cloud-broker
+      MQTT_PORT: "1883"
+      ANALYTICS_HTTP_HOST: "0.0.0.0"
+      ANALYTICS_HTTP_PORT: "8000"
+    ports:
+      - "${ANALYTICS_BIND_IP:-127.0.0.1}:${ANALYTICS_PORT:-8008}:8000/tcp"
+    depends_on:
+      cloud-broker:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
+      interval: 20s
+      timeout: 4s
+      retries: 5
+      start_period: 40s
+
+volumes:
+  mqtt-data:
+  node-red-data:

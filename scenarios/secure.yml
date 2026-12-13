@@ -1,0 +1,11 @@
+name: secure
+status: planned_not_deployable
+must_implement:
+  - mutual_or_per_client_cloud_mqtt_authentication_and_acl
+  - encrypted_gateway_to_cloud_transport_wireguard_or_tls
+  - VPN_peer_and_IP_firewall_restrictions
+  - authenticated_node_red_operator_access
+  - OTA_and_cloud_event_auditing
+  - Wazuh_Cloud_agent_enrollment_and_detection_rules
+  - reproducible_comparative_intrusion_and_resilience_tests
+note: Keep plant local PLC control independent of the cloud and ML inference availability.
