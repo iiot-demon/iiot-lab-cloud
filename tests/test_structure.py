@@ -22,6 +22,9 @@ class StructureTests(unittest.TestCase):
         http_endpoints = {n.get("url") for n in nodes if n.get("type") == "http in"}
         self.assertIn("/iiot", http_endpoints)
         self.assertIn("/iiot/status", http_endpoints)
+        html = next(n["template"] for n in nodes if n.get("id") == "html-template")
+        self.assertIn("Recent anomalies and outages", html)
+        self.assertIn("Gateway silent", html)
         ids = {n["id"] for n in nodes}
         self.assertEqual(len(ids), len(nodes))
         for node in nodes:

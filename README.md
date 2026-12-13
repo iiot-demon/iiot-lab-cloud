@@ -70,9 +70,9 @@ Then, in the gateway repo on Debian, update the Pi's `/opt/iiot-lab-gateway/conf
 - `factory/ot/valve`: `{"value":false,...}`
 - `factory/ot/gateway/status`: `{"source":"pi-gateway","timestamp":"...","connected":["temperature","level","heater","valve"],"errors":{}}`
 - `factory/ot/phone/accelerometer`: optional Android sensor data
-- `factory/analytics/process`: `{"status":"normal|anomaly|degraded|warming_up", "ml_anomaly":..., "rule_anomaly":..., "score":..., "reasons":[...], ...}`
+- `factory/analytics/process`: `{"status":"normal|anomaly|degraded|stale|warming_up", "ml_anomaly":..., "rule_anomaly":..., "score":..., "reasons":[...], ...}`
 
-The gateway sends Modbus readings independently of PLC control. The cloud does **not** send actuator commands or protect real machinery. If any endpoint (e.g. the heater) is unavailable, analysis reports `degraded` rather than pretending a complete model prediction was obtained.
+The gateway sends Modbus readings independently of PLC control. The cloud does **not** send actuator commands or protect real machinery. If any endpoint (e.g. the heater) is unavailable, analysis reports `degraded` rather than pretending a complete model prediction was obtained. After 12 seconds without an expected gateway/status heartbeat, analytics reports `stale` (once per outage) and the dashboard marks the gateway silent. The dashboard retains a short in-memory history of anomalies/outages.
 
 ## Experiment design
 
