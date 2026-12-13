@@ -38,6 +38,7 @@ services:
       MQTT_PORT: "1883"
       ANALYTICS_HTTP_HOST: "0.0.0.0"
       ANALYTICS_HTTP_PORT: "8000"
+      GATEWAY_STALE_SECONDS: "12"
     ports:
       - "${ANALYTICS_BIND_IP:-127.0.0.1}:${ANALYTICS_PORT:-8008}:8000/tcp"
     depends_on:

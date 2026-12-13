@@ -6,6 +6,7 @@ process monitor, NOT a cybersecurity intrusion detector or safety controller.
 from __future__ import annotations
 
 import math
+import time
 from datetime import datetime, timezone
 
 import numpy as np
@@ -76,6 +77,27 @@ class ProcessAnalyzer:
         self.last = {"status": "waiting", "model_version": MODEL_VERSION,
                      "timestamp": now_iso(), "reason": "Awaiting gateway data"}
         self.cycles = 0
+        self.last_gateway_seen = None
+        self.timeout_reported = False
+
+    def expire_gateway(self, after_seconds: float = 12.0, now=None):
+        """One stale alert if a previously active gateway goes silent."""
+        clock = time.monotonic() if now is None else now
+        if self.last_gateway_seen is None or self.timeout_reported:
+            return None
+        if clock - self.last_gateway_seen < after_seconds:
+            return None
+        self.timeout_reported = True
+        self.previous = None
+        self.seen_this_cycle.clear()
+        self.last = {
+            "status": "stale", "timestamp": now_iso(),
+            "model_version": MODEL_VERSION, "ml_anomaly": None,
+            "rule_anomaly": None, "score": None, "missing": list(SENSORS),
+            "reasons": ["gateway_heartbeat_timeout"],
+            "source": "simulated-cloud-analytics", "advisory_only": True,
+        }
+        return self.last
 
     def ingest(self, topic: str, payload: dict):
         if not isinstance(payload, dict):
@@ -99,6 +121,8 @@ class ProcessAnalyzer:
 
     def _finish_cycle(self, gateway_status: dict):
         self.cycles += 1
+        self.last_gateway_seen = time.monotonic()
+        self.timeout_reported = False
         timestamp = now_iso()
         available = gateway_status.get("connected")
         if not isinstance(available, list):

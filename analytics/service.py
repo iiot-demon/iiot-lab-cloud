@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import paho.mqtt.client as mqtt
@@ -79,6 +80,17 @@ def on_message(client, userdata, message):
                  ANALYZER.cycles, event["status"], event["reasons"], event["score"])
 
 
+def watchdog(client):
+    silence_seconds = max(3.0, float(os.getenv("GATEWAY_STALE_SECONDS", "12")))
+    while True:
+        time.sleep(2)
+        with LOCK:
+            event = ANALYZER.expire_gateway(after_seconds=silence_seconds)
+        if event is not None:
+            client.publish("factory/analytics/process", json.dumps(event), qos=0)
+            LOG.warning("No complete gateway heartbeat for %.1fs", silence_seconds)
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     LOG.info("Trained %s using deterministic synthetic normal process samples",
@@ -94,6 +106,7 @@ def main():
     client.on_message = on_message
     client.connect_async(os.getenv("MQTT_HOST", "cloud-broker"),
                          int(os.getenv("MQTT_PORT", "1883")), 30)
+    threading.Thread(target=watchdog, args=(client,), daemon=True).start()
     LOG.info("HTTP API listening on %s:%d", http_host, http_port)
     try:
         client.loop_forever(retry_first_connection=True)

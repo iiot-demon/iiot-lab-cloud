@@ -80,6 +80,17 @@ class ModelTests(unittest.TestCase):
         })
         self.assertEqual(result["status"], "degraded")
 
+    def test_gateway_heartbeat_timeout_and_recovery(self):
+        self.assertIsNone(self.engine.expire_gateway(now=100_000))
+        cycle(self.engine, self.good)
+        previous = self.engine.last_gateway_seen
+        self.assertIsNone(self.engine.expire_gateway(after_seconds=12, now=previous + 11))
+        event = self.engine.expire_gateway(after_seconds=12, now=previous + 13)
+        self.assertEqual(event["status"], "stale")
+        self.assertIn("gateway_heartbeat_timeout", event["reasons"])
+        self.assertIsNone(self.engine.expire_gateway(after_seconds=12, now=previous + 15))
+        self.assertEqual(cycle(self.engine, self.good)["status"], "warming_up")
+
     def test_invalid_types(self):
         self.assertIsNone(validate_value("temperature", True))
         self.assertIsNone(validate_value("heater", 1))
