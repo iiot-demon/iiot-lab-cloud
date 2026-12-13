@@ -27,3 +27,47 @@ jobs:
         run: docker build -t iiot-cloud-analytics:test ./analytics
       - name: Build Node-RED container
         run: docker build -t iiot-cloud-node-red:test ./node-red
+      - name: End-to-end cloud smoke test
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f compose.yaml up -d --build
+          python - <<'PY'
+          import json, time, urllib.request
+          for _ in range(75):
+              try:
+                  a=json.load(urllib.request.urlopen('http://127.0.0.1:8008/health',timeout=2))
+                  n=json.load(urllib.request.urlopen('http://127.0.0.1:1880/iiot/status',timeout=2))
+                  if a.get('mqtt_connected') and isinstance(n.get('devices'),dict):
+                      break
+              except (OSError,ValueError,KeyError):
+                  pass
+              time.sleep(2)
+          else:
+              raise SystemExit('Cloud MQTT/NodeRED/analytics did not become ready')
+          PY
+          ./lab.sh verify
+          ./lab.sh demo
+          python - <<'PY'
+          import json, time, urllib.request
+          for _ in range(45):
+              try:
+                  state=json.load(urllib.request.urlopen('http://127.0.0.1:8008/state',timeout=2))
+                  dash=json.load(urllib.request.urlopen('http://127.0.0.1:1880/iiot/status',timeout=2))
+                  if (state['processed_cycles'] >= 4
+                          and state['last']['status'] == 'degraded'
+                          and dash.get('analysis',{}).get('status') == 'degraded'
+                          and dash.get('gateway',{}).get('errors',{}).get('heater')):
+                      print('Cloud end-to-end anomaly and degraded cycle validated')
+                      break
+              except (OSError, ValueError,KeyError):
+                  pass
+              time.sleep(2)
+          else:
+              raise SystemExit('Synthetic readings did not reach ML and dashboard')
+          PY
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --env-file .env.example -f compose.yaml logs --tail=100 || true
+      - name: Stop smoke-test containers
+        if: always()
+        run: docker compose --env-file .env.example -f compose.yaml down || true
