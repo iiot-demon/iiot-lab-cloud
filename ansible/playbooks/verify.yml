@@ -1,0 +1,48 @@
+---
+- name: Verify simulated cloud services on IT host
+  hosts: cloud
+  gather_facts: true
+  tasks:
+    - name: Query Compose services
+      ansible.builtin.command:
+        argv: [docker, compose, --env-file, "{{ cloud_deploy_dir }}/.env",
+               -f, "{{ cloud_deploy_dir }}/compose.yaml", ps,
+               --status, running, --services]
+      register: running_services
+      changed_when: false
+
+    - name: Require cloud services running
+      ansible.builtin.assert:
+        that:
+          - item in running_services.stdout_lines
+      loop:
+        - cloud-broker
+        - node-red
+        - analytics
+
+    - name: Check analytics HTTP health from cloud host itself
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8008/health
+        return_content: true
+        status_code: 200
+      register: analytics_health
+      retries: 20
+      delay: 2
+      until: analytics_health.status == 200
+
+    - name: Check Node-RED dashboard JSON from cloud host
+      ansible.builtin.uri:
+        url: http://127.0.0.1:1880/iiot/status
+        return_content: true
+        status_code: 200
+      register: node_red_health
+      retries: 20
+      delay: 2
+      until: node_red_health.status == 200
+
+    - name: Show read-only cloud verification
+      ansible.builtin.debug:
+        msg:
+          - "Services: {{ running_services.stdout_lines }}"
+          - "Analytics: {{ analytics_health.json }}"
+          - "Node-RED: http://127.0.0.1:1880/iiot on cloud host"

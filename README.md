@@ -94,3 +94,17 @@ Compare the deliberately insecure Scenario 1 with authenticated MQTT, a WireGuar
 Node-RED flows are versioned in `node-red/flows.json`. On **first deployment**, Docker seeds the named Node-RED /data volume with those flows; subsequent updates to Git don't automatically overwrite user-edited flows in an existing volume. See [docs/integration.md](docs/integration.md) for controlled flow updates.
 
 License: educational lab. No default credentials or tokens for Wazuh Cloud are included.
+
+## Optional Ansible deployment from Debian
+
+If you want Debian to provision the **separate IT/cloud host** using SSH (same approach as the Raspberry Pi), Ansible playbooks are included under `ansible/`. Example target: `yhwach@192.168.0.166` (Arch's Wi-Fi), with a working Docker Compose installation accessible to that SSH user. This does not reconfigure host networking, install Docker or expose cloud ports by default.
+
+```bash
+# On Debian VM, in the cloud repository checkout:
+cp ansible/inventory.example.ini ansible/inventory.ini
+ansible -i ansible/inventory.ini cloud -m ping
+ansible-playbook -i ansible/inventory.ini ansible/playbooks/deploy.yml
+ansible-playbook -i ansible/inventory.ini ansible/playbooks/verify.yml
+```
+
+The playbook installs cloud app files into `~/iiot-project/iiot-lab-cloud` on the IT host. It copies `.env.example` to `.env` only if missing. To attach the Pi, edit the remote host's `.env` and re-run deployment. Use the direct `./lab.sh` deployment *or* the Ansible-managed deployment, not two separately deployed instances of the stack on the same host.
