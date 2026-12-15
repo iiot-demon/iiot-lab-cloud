@@ -10,7 +10,7 @@ Simulated IIoT cloud (run from the IT/cloud machine)
   ./lab.sh validate               # read-only Compose and Node-RED JSON checks
   ./lab.sh deploy                 # build / start cloud broker, Node-RED, analytics
   ./lab.sh verify                 # check running services, broker, local HTTP API
-  ./lab.sh demo                   # send synthetic normal + abnormal sensor cycles
+  ./lab.sh demo [--mode normal]   # isolated synthetic telemetry, no commands
   ./lab.sh logs                   # follow logs
   ./lab.sh down                   # stop services, retain volumes
 
@@ -32,7 +32,17 @@ case "${1:-}" in
     echo "Compose and Node-RED flows are syntactically valid." ;;
   deploy)
     check_env
-    "${COMPOSE[@]}" up -d --build ;;
+    # Versioned dashboard is authoritative. Preserve prior edits before replacement.
+    "${COMPOSE[@]}" build node-red analytics
+    "${COMPOSE[@]}" stop node-red
+    "${COMPOSE[@]}" run --rm --no-deps --entrypoint sh node-red -ec '
+      if ! cmp -s /opt/iiot/flows.json /data/flows.json; then
+        if [ -f /data/flows.json ]; then
+          cp /data/flows.json "/data/flows.json.backup.$(date -u +%Y%m%dT%H%M%S).$"
+        fi
+        cp /opt/iiot/flows.json /data/flows.json
+      fi'
+    "${COMPOSE[@]}" up -d ;;
   verify)
     check_env
     "${COMPOSE[@]}" ps
@@ -42,7 +52,8 @@ case "${1:-}" in
     ;;
   demo)
     check_env
-    "${COMPOSE[@]}" exec -T analytics python demo.py ;;
+    shift
+    "${COMPOSE[@]}" exec -T analytics python demo.py "$@" ;;
   logs)
     check_env
     "${COMPOSE[@]}" logs -f --tail=80 ;;

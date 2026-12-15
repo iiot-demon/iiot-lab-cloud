@@ -44,7 +44,7 @@ At first the dashboard has no telemetry. Inject harmless synthetic readings to p
 curl -fsS http://127.0.0.1:8008/state
 ```
 
-The test publisher sends a normal cycle, then an abnormal temperature cycle to `factory/ot/#`. The real ML service listens for `factory/ot/gateway/status` (the end-of-snapshot marker) and publishes analysis on `factory/analytics/process`. Browser polls Node-RED's `/iiot/status`.
+Use demo only on an isolated cloud test broker with real gateway forwarding stopped (device IDs intentionally overlap). The test publisher sends normal and abnormal IoT readings plus process cycles to `factory/ot/#`. The real ML service listens for `factory/ot/gateway/status` (the end-of-snapshot marker) and publishes analysis on `factory/analytics/process`. Browser polls Node-RED's `/iiot/status`.
 
 ## Connect Raspberry Pi gateway (Scenario 1)
 
@@ -74,6 +74,12 @@ Then, in the gateway repo on Debian, update the Pi's `/opt/iiot-lab-gateway/conf
 
 The gateway sends Modbus readings independently of process control. The cloud does **not** send actuator commands or protect real machinery. If any endpoint (e.g. the heater) is unavailable, analysis reports `degraded` rather than pretending a complete model prediction was obtained. After 12 seconds without an expected gateway/status heartbeat, analytics reports `stale` (once per outage) and the dashboard marks the gateway silent. The dashboard retains a short in-memory history of anomalies/outages.
 
+## Smart factory analytics (Scenario 1)
+
+The cloud forwarder already forwards factory/ot/# unchanged. The new device topics are factory/ot/camera/camera-01, factory/ot/environment/environment-01 and factory/ot/energy/energy-01. The existing phone topic is optional. Independent device streams are analyzed without waiting for a Modbus cycle. The analytics service publishes factory/analytics/{camera,environment,energy,vibration}, and /state exposes an iot map, policy and rejected count. The dashboard displays validated observations, stream freshness and deduplicated incident/recovery transitions.
+
+See [analytics and experiment contract](docs/analytics.md). The camera sends synthetic features, not actual video. Occupancy, environmental and tamper-suspicion limits are illustrative. No commands or ground truth are consumed. Process Isolation Forest is retained and now uses tank-like synthetic response deltas; sustained direction mismatch rules flag possible actuator faults.
+
 ## Experiment design
 
 Compare the deliberately insecure Scenario 1 with authenticated MQTT, a WireGuard tunnel and segmented management in Scenario 2. Perturb sensor values and interrupt upstream connectivity; measure detection latency, false positives and whether local process control continues.
@@ -91,7 +97,7 @@ Compare the deliberately insecure Scenario 1 with authenticated MQTT, a WireGuar
 ./lab.sh down          # stop containers without deleting volumes
 ```
 
-Node-RED flows are versioned in `node-red/flows.json`. On **first deployment**, Docker seeds the named Node-RED /data volume with those flows; subsequent updates to Git don't automatically overwrite user-edited flows in an existing volume. See [docs/integration.md](docs/integration.md) for controlled flow updates.
+Node-RED flows are versioned in node-red/flows.json. The lab.sh deploy command now explicitly backs up an existing different flow file in /data/flows.json.backup.* and installs the repository version. Ansible invokes the same command. Existing volumes are preserved. Export custom editor changes before deploying if needed.
 
 License: educational lab. No default credentials or tokens for Wazuh Cloud are included.
 

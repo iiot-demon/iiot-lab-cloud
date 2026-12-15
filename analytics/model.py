@@ -13,7 +13,7 @@ import numpy as np
 from sklearn.ensemble import IsolationForest
 
 SENSORS = ("temperature", "level", "heater", "valve")
-MODEL_VERSION = "iforest-synthetic-v1"
+MODEL_VERSION = "iforest-synthetic-v2"
 
 
 def now_iso():
@@ -27,8 +27,9 @@ def normal_training_data(n: int = 1800, seed: int = 2026) -> np.ndarray:
     l = rng.uniform(12.0, 92.0, size=n)
     heater = np.where(t < 44.0, 1, np.where(t > 51.0, 0, rng.integers(0, 2, n)))
     valve = np.where(l < 30.0, 1, np.where(l > 72.0, 0, rng.integers(0, 2, n)))
-    delta_t = rng.normal(0.13 * heater - 0.04, 0.08, size=n)
-    delta_l = rng.normal(0.19 * valve - 0.05, 0.10, size=n)
+    # Match the educational tank's approximate 2 s physical response.
+    delta_t = 2 * (0.8 * heater - 0.02 * (t - 20)) + rng.normal(0, 0.18, n)
+    delta_l = 2 * (2 * valve - 0.25) + rng.normal(0, 0.2, n)
     return np.column_stack((t, l, heater, valve, delta_t, delta_l))
 
 
@@ -79,6 +80,7 @@ class ProcessAnalyzer:
         self.cycles = 0
         self.last_gateway_seen = None
         self.timeout_reported = False
+        self.mismatch = {'valve': 0, 'heater': 0}
 
     def expire_gateway(self, after_seconds: float = 12.0, now=None):
         """One stale alert if a previously active gateway goes silent."""
@@ -89,6 +91,7 @@ class ProcessAnalyzer:
             return None
         self.timeout_reported = True
         self.previous = None
+        self.mismatch = {'valve': 0, 'heater': 0}
         self.seen_this_cycle.clear()
         self.last = {
             "status": "stale", "timestamp": now_iso(),
@@ -137,6 +140,7 @@ class ProcessAnalyzer:
         self.seen_this_cycle.clear()
         if missing or errors:
             self.previous = None  # warm up again after a communications outage
+            self.mismatch = {'valve': 0, 'heater': 0}
             self.last = {
                 "status": "degraded", "timestamp": timestamp,
                 "model_version": MODEL_VERSION, "ml_anomaly": None,
@@ -161,6 +165,18 @@ class ProcessAnalyzer:
             return self.last
         delta_t = current["temperature"] - self.previous["temperature"]
         delta_l = current["level"] - self.previous["level"]
+        # Directional consistency over three stable actuator observations.
+        # Avoid tank boundaries and transitions; do not infer a specific cause.
+        valve_bad = (current["valve"] == self.previous["valve"]
+                     and 2 < current["level"] < 98
+                     and ((current["valve"] and delta_l < -0.15)
+                          or (not current["valve"] and delta_l > 0.25)))
+        heater_bad = (current["heater"] == self.previous["heater"]
+                      and current["level"] > 5 and 23 < current["temperature"] < 48
+                      and ((current["heater"] and delta_t < -0.15)
+                           or (not current["heater"] and delta_t > 0.15)))
+        for key, bad in (("valve", valve_bad), ("heater", heater_bad)):
+            self.mismatch[key] = self.mismatch[key] + 1 if bad else 0
         self.previous = current
         vector = np.array([[
             current["temperature"], current["level"],
@@ -170,6 +186,7 @@ class ProcessAnalyzer:
         score = float(self.model.decision_function(vector)[0])
         ml_anomaly = bool(self.model.predict(vector)[0] == -1)
         violations = rule_violations(current, delta_t, delta_l)
+        violations += [key + '_response_mismatch' for key, count in self.mismatch.items() if count >= 3]
         reasons = list(violations)
         if ml_anomaly:
             reasons.append("isolation_forest_outlier")

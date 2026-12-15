@@ -91,6 +91,12 @@ class ModelTests(unittest.TestCase):
         self.assertIsNone(self.engine.expire_gateway(after_seconds=12, now=previous + 15))
         self.assertEqual(cycle(self.engine, self.good)["status"], "warming_up")
 
+    def test_concealed_valve_response_mismatch(self):
+        for level in (50, 49.5, 49, 48.5):
+            result = cycle(self.engine, {**self.good, "valve": True, "level": level})
+        self.assertIn("valve_response_mismatch", result["reasons"])
+        self.assertEqual(result["status"], "anomaly")
+
     def test_invalid_types(self):
         self.assertIsNone(validate_value("temperature", True))
         self.assertIsNone(validate_value("heater", 1))

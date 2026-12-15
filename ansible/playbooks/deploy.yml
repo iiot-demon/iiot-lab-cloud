@@ -38,6 +38,7 @@
         - analytics/Dockerfile
         - analytics/requirements.txt
         - analytics/model.py
+        - analytics/iot.py
         - analytics/service.py
         - analytics/demo.py
 
@@ -56,8 +57,7 @@
 
     - name: Start cloud broker, Node-RED and analytics
       ansible.builtin.command:
-        argv: [docker, compose, --env-file, "{{ cloud_deploy_dir }}/.env",
-               -f, "{{ cloud_deploy_dir }}/compose.yaml", up, -d, --build]
+        argv: [bash, "{{ cloud_deploy_dir }}/lab.sh", deploy]
       register: deploy_output
       changed_when: true
 

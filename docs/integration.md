@@ -44,9 +44,11 @@ For **Scenario 2**, replace this plaintext bridge with a WireGuard tunnel and au
 
 ## Node-RED flow persistence
 
-The `node-red` image contains `/data/flows.json`. A named Docker volume at `/data` is seeded at **its first creation**; existing volumes are not overwritten on later image builds. For later updates, import versioned flow JSON manually in the Node-RED editor, or back up then explicitly replace the flow in the volume. **Do not run `docker compose down -v` without backing up your flows**.
+The versioned flows are copied into /opt/iiot/flows.json in the image. lab.sh deploy stops Node-RED, backs up a differing /data/flows.json in the named volume, installs the repository version and starts the stack. No volume deletion. Ansible invokes the same command. Export custom editor changes before deploying.
 
 ## Experiments
+
+Run synthetic demo only with the real gateway forwarder stopped. For live experiments use the Debian fault console instead. See [analytics contract](analytics.md).
 
 - MQTT manipulation: publish an outlier temperature to the *isolated simulated cloud broker*; verify anomaly event and compare ML vs explicit range checks.
 - Availability: stop the gateway cloud-forwarder or disconnect the Pi uplink; after 12 seconds cloud analytics reports `stale` and the dashboard marks the gateway silent, while the local Debian process-control loop continues. Stop `analytics` or `cloud-broker` separately to test monitoring-service failure.

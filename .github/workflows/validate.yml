@@ -36,7 +36,7 @@ jobs:
       - name: End-to-end cloud smoke test
         run: |
           cp .env.example .env
-          docker compose --env-file .env -f compose.yaml up -d --build
+          ./lab.sh deploy
           python - <<'PY'
           import json, time, urllib.request
           for _ in range(75):
@@ -62,14 +62,28 @@ jobs:
                   if (state['processed_cycles'] >= 4
                           and state['last']['status'] == 'degraded'
                           and dash.get('analysis',{}).get('status') == 'degraded'
-                          and dash.get('gateway',{}).get('errors',{}).get('heater')):
-                      print('Cloud end-to-end anomaly and degraded cycle validated')
+                          and dash.get('gateway',{}).get('errors',{}).get('heater')
+                          and all(state.get('iot',{}).get(k,{}).get('status')=='anomaly' for k in ('camera','environment','energy'))
+                          and all(dash.get('iot',{}).get(k,{}).get('status')=='anomaly' for k in ('camera','environment','energy'))):
+                      print('Cloud end-to-end process, camera, environment, energy and dashboard validated')
                       break
               except (OSError, ValueError,KeyError):
                   pass
               time.sleep(2)
           else:
               raise SystemExit('Synthetic readings did not reach ML and dashboard')
+          PY
+          python - <<'PY'
+          import json, time, urllib.request
+          for _ in range(20):
+              state=json.load(urllib.request.urlopen('http://127.0.0.1:8008/state',timeout=2))
+              dash=json.load(urllib.request.urlopen('http://127.0.0.1:1880/iiot/status',timeout=2))
+              if all(state['iot'][k]['status']=='stale' and dash.get('iot',{}).get(k,{}).get('status')=='stale' for k in ('camera','environment','energy')):
+                  print('Independent MQTT stream timeout validated')
+                  break
+              time.sleep(2)
+          else:
+              raise SystemExit('IoT stream timeout was not propagated')
           PY
       - name: Show logs on failure
         if: failure()

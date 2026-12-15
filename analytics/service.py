@@ -11,10 +11,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import paho.mqtt.client as mqtt
 
 from model import ProcessAnalyzer
+from iot import IoTAnalyzer, TOPICS
 
 LOG = logging.getLogger("cloud-analytics")
 LOCK = threading.RLock()
 ANALYZER = ProcessAnalyzer()
+IOT = IoTAnalyzer(timeout=float(os.getenv('IOT_STALE_SECONDS', '12')),
+                  policy={'occupancy_limit': int(os.getenv('OCCUPANCY_LIMIT', '2'))})
 MQTT_CONNECTED = False
 
 
@@ -23,10 +26,12 @@ class APIHandler(BaseHTTPRequestHandler):
         with LOCK:
             status = dict(ANALYZER.last)
             state = {"last": status, "processed_cycles": ANALYZER.cycles,
-                     "mqtt_connected": MQTT_CONNECTED}
+                     "mqtt_connected": MQTT_CONNECTED,
+                     "iot": {k: IOT.snapshot(k) for k in IOT.streams},
+                     "iot_rejected": IOT.rejected, "policy": IOT.policy}
         if self.path == "/health":
             obj = {"status": "ok", "model": "isolation_forest",
-                   "mqtt_connected": state["mqtt_connected"]}
+                   "mqtt_connected": state["mqtt_connected"], "factory_analytics_version": 2}
             code = 200
         elif self.path == "/state":
             obj, code = state, 200
@@ -52,6 +57,9 @@ def on_connect(client, userdata, flags, reason_code, properties):
     with LOCK:
         MQTT_CONNECTED = True
     client.subscribe("factory/ot/#", qos=0)
+    with LOCK:
+        for kind in IOT.streams:
+            publish_iot(client, IOT.snapshot(kind))
     LOG.info("Connected to cloud broker, subscribed to factory/ot/#")
 
 
@@ -62,11 +70,23 @@ def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
     LOG.warning("Disconnected from cloud broker: %s", reason_code)
 
 
+def publish_iot(client, event):
+    client.publish('factory/analytics/' + event['category'], json.dumps(event, allow_nan=False), qos=0, retain=False)
+
+
 def on_message(client, userdata, message):
     try:
         payload = json.loads(message.payload.decode("utf-8"))
     except (UnicodeError, ValueError):
         LOG.warning("Ignoring malformed MQTT JSON on %s", message.topic)
+        return
+    if message.topic in TOPICS:
+        with LOCK:
+            event = IOT.ingest(message.topic, payload, retained=message.retain)
+            if event is not None:
+                publish_iot(client, event)
+        return
+    if message.retain:
         return
     try:
         with LOCK:
@@ -86,6 +106,11 @@ def watchdog(client):
         time.sleep(2)
         with LOCK:
             event = ANALYZER.expire_gateway(after_seconds=silence_seconds)
+            IOT.expire()
+            # Refresh complete state even if Node-RED restarted during an outage.
+            if MQTT_CONNECTED:
+                for kind in IOT.streams:
+                    publish_iot(client, IOT.snapshot(kind))
         if event is not None:
             client.publish("factory/analytics/process", json.dumps(event), qos=0)
             LOG.warning("No complete gateway heartbeat for %.1fs", silence_seconds)

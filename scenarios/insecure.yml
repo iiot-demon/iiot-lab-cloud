@@ -14,9 +14,13 @@ components:
     model: isolation_forest
     training: synthetic_normal_operations
     controller_authority: none
+  iot_analytics:
+    model: explicit_policy_rules_and_stream_freshness
+    controller_authority: none
 integration:
   gateway_mqtt_topics: factory/ot/#
   output_topic: factory/analytics/process
+  iot_output_topics: [factory/analytics/camera, factory/analytics/environment, factory/analytics/energy, factory/analytics/vibration]
   optional_gateway_forwarder: true
 restrictions:
   - controlled_lab_only
