@@ -60,6 +60,7 @@ def on_connect(client, userdata, flags, reason_code, properties):
     with LOCK:
         for kind in IOT.streams:
             publish_iot(client, IOT.snapshot(kind))
+        client.publish("factory/analytics/process", json.dumps(ANALYZER.last), qos=0)
     LOG.info("Connected to cloud broker, subscribed to factory/ot/#")
 
 
@@ -111,8 +112,8 @@ def watchdog(client):
             if MQTT_CONNECTED:
                 for kind in IOT.streams:
                     publish_iot(client, IOT.snapshot(kind))
+                client.publish("factory/analytics/process", json.dumps(ANALYZER.last), qos=0)
         if event is not None:
-            client.publish("factory/analytics/process", json.dumps(event), qos=0)
             LOG.warning("No complete gateway heartbeat for %.1fs", silence_seconds)
 
 
