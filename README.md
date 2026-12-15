@@ -1,6 +1,6 @@
 # IIoT Lab Cloud
 
-Simulated IT/cloud layer for the IIoT security lab. This repo runs a **separate cloud-side MQTT broker**, Node-RED's dashboard and a real, small process anomaly detection model. It does not host OpenPLC or Wazuh Manager.
+Simulated IT/cloud layer for the IIoT security lab. This repo runs a **separate cloud-side MQTT broker**, Node-RED's dashboard and a real, small process anomaly detection model. It does not host the local process controller or Wazuh Manager.
 
 ## Components and trust boundary
 
@@ -72,11 +72,11 @@ Then, in the gateway repo on Debian, update the Pi's `/opt/iiot-lab-gateway/conf
 - `factory/ot/phone/accelerometer`: optional Android sensor data
 - `factory/analytics/process`: `{"status":"normal|anomaly|degraded|stale|warming_up", "ml_anomaly":..., "rule_anomaly":..., "score":..., "reasons":[...], ...}`
 
-The gateway sends Modbus readings independently of PLC control. The cloud does **not** send actuator commands or protect real machinery. If any endpoint (e.g. the heater) is unavailable, analysis reports `degraded` rather than pretending a complete model prediction was obtained. After 12 seconds without an expected gateway/status heartbeat, analytics reports `stale` (once per outage) and the dashboard marks the gateway silent. The dashboard retains a short in-memory history of anomalies/outages.
+The gateway sends Modbus readings independently of process control. The cloud does **not** send actuator commands or protect real machinery. If any endpoint (e.g. the heater) is unavailable, analysis reports `degraded` rather than pretending a complete model prediction was obtained. After 12 seconds without an expected gateway/status heartbeat, analytics reports `stale` (once per outage) and the dashboard marks the gateway silent. The dashboard retains a short in-memory history of anomalies/outages.
 
 ## Experiment design
 
-Compare the deliberately insecure Scenario 1 with authenticated MQTT, a WireGuard tunnel and segmented management in Scenario 2. Perturb sensor values and interrupt upstream connectivity; measure detection latency, false positives and whether local PLC control continues.
+Compare the deliberately insecure Scenario 1 with authenticated MQTT, a WireGuard tunnel and segmented management in Scenario 2. Perturb sensor values and interrupt upstream connectivity; measure detection latency, false positives and whether local process control continues.
 
 **Isolation Forest is an advisory model trained on synthetic normal-operation data.** It is neither an intrusion detector nor a safety-rated controller. Cybersecurity event correlation belongs in Wazuh/Suricata; see [docs/wazuh-cloud.md](docs/wazuh-cloud.md).
 

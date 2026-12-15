@@ -49,6 +49,6 @@ The `node-red` image contains `/data/flows.json`. A named Docker volume at `/dat
 ## Experiments
 
 - MQTT manipulation: publish an outlier temperature to the *isolated simulated cloud broker*; verify anomaly event and compare ML vs explicit range checks.
-- Availability: stop the gateway cloud-forwarder or disconnect the Pi uplink; after 12 seconds cloud analytics reports `stale` and the dashboard marks the gateway silent, while the local Debian PLC loop continues. Stop `analytics` or `cloud-broker` separately to test monitoring-service failure.
+- Availability: stop the gateway cloud-forwarder or disconnect the Pi uplink; after 12 seconds cloud analytics reports `stale` and the dashboard marks the gateway silent, while the local Debian process-control loop continues. Stop `analytics` or `cloud-broker` separately to test monitoring-service failure.
 - Completeness: stop a Debian OT device and verify `degraded` analytics status instead of an invented prediction.
 - Leakage: ensure Wazuh receives security alerts, not raw accelerometer or all process samples.

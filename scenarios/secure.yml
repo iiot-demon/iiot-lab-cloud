@@ -8,4 +8,4 @@ must_implement:
   - OTA_and_cloud_event_auditing
   - Wazuh_Cloud_agent_enrollment_and_detection_rules
   - reproducible_comparative_intrusion_and_resilience_tests
-note: Keep plant local PLC control independent of the cloud and ML inference availability.
+note: Keep plant local process control independent of the cloud and ML inference availability.
