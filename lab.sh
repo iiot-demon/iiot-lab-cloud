@@ -38,7 +38,9 @@ case "${1:-}" in
     "${COMPOSE[@]}" run --rm --no-deps --entrypoint sh node-red -ec '
       if ! cmp -s /opt/iiot/flows.json /data/flows.json; then
         if [ -f /data/flows.json ]; then
-          cp /data/flows.json "/data/flows.json.backup.$(date -u +%Y%m%dT%H%M%S).$"
+          backup=$(mktemp /data/flows.json.backup.XXXXXXXX)
+          cp /data/flows.json "$backup"
+          echo "Previous flows backed up: $backup"
         fi
         cp /opt/iiot/flows.json /data/flows.json
       fi'
