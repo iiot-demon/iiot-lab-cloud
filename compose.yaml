@@ -57,7 +57,8 @@ volumes:
   mqtt-data:
   node-red-data:
 
-# Named bridge allows the Debian overlay guard to protect container forwarding.
+# Named bridge supports host forwarding guards with rootful Docker only.
+# Rootless Docker creates this bridge inside its own network namespace.
 networks:
   default:
     driver: bridge

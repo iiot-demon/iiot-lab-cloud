@@ -1,0 +1,27 @@
+---
+- name: Require running Ansible as the normal Docker user
+  ansible.builtin.assert:
+    that: ansible_facts.user_uid | int != 0
+    fail_msg: "Run ansible-playbook as your regular user (without sudo); use -K for privileged firewall checks."
+
+- name: Check Docker daemon in the invoking user's context
+  ansible.builtin.command:
+    argv: [docker, info]
+  register: cloud_docker_info
+  changed_when: false
+  failed_when: false
+
+- name: Require reachable user Docker daemon
+  ansible.builtin.assert:
+    that: cloud_docker_info.rc == 0
+    fail_msg: "Docker unavailable for this user. Check docker context ls, docker info and (for rootless Docker) systemctl --user status docker. {{ cloud_docker_info.stderr }}"
+
+- name: Verify Docker Compose
+  ansible.builtin.command:
+    argv: [docker, compose, version]
+  changed_when: false
+
+- name: Explain rootless network boundary
+  ansible.builtin.debug:
+    msg: "Rootless Docker detected. Host ingress guard applies to the published MQTT listener; the Docker bridge is inside the rootless namespace. Host FORWARD rules do not certify rootless container egress isolation. Verify the Pi-to-cloud path and negative OT reachability."
+  when: "'rootless' in cloud_docker_info.stdout | lower"

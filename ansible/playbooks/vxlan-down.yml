@@ -1,9 +1,11 @@
 ---
 - name: Stop cloud simulation and keep volumes
   hosts: cloud
-  gather_facts: false
-  become: true
+  gather_facts: true
+  become: false
   tasks:
+    - name: Verify the invoking user's Docker daemon
+      ansible.builtin.import_tasks: ../tasks/vxlan-docker.yml
     - name: Stop cloud only
       ansible.builtin.command:
         argv: [bash, "{{ playbook_dir }}/../../lab.sh", down]

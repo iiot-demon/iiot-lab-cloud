@@ -1,10 +1,13 @@
 ---
 - name: Verify Debian cloud deployment
   hosts: cloud
-  gather_facts: false
-  become: true
+  gather_facts: true
+  become: false
   tasks:
+    - name: Verify the invoking user's Docker daemon
+      ansible.builtin.import_tasks: ../tasks/vxlan-docker.yml
     - name: Require guard
+      become: true
       ansible.builtin.command: nft list table inet iiot_cloud_guard
       changed_when: false
     - name: Require broker TCP listener on cloud address
