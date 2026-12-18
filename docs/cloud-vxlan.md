@@ -17,6 +17,8 @@ RootlessKit places the cloud Docker bridge inside a separate namespace. The host
 
 ## End to end
 
+The guarded Debian cloud playbook checks the configured Docker port publication, the actual host socket when using rootless Docker, and MQTT/HTTP inside the stack. A Debian-local TCP attempt to its own cloud IP is intentionally blocked by the guard; only the Pi-side gateway verification can prove VXLAN connectivity. Standalone mode still checks TCP locally.
+
 From Debian run `docker compose exec cloud-broker mosquitto_sub -h 127.0.0.1 -t factory/ot/# -v` in the cloud checkout. Observe live telemetry from the Pi; do not use synthetic demo concurrently. Check on Pi `ip route get 172.30.99.2` (br-cloud), and on Debian `ip route get 172.30.99.1` (br-cloud). Both sides can inspect `sudo nft list table inet iiot_cloud_guard`. From OT device namespaces direct TCP to the cloud broker must fail; from Pi forwarder it must succeed. Verify at runtime before claiming isolation. The guard blocks inter-overlay routing and restricts inbound cloud broker traffic to Pi's cloud overlay source; it is not protection against root, spoofing by privileged components or a compromised shared kernel. Plain MQTT remains intentionally unauthenticated in the isolated lab.
 
 ## Stop (reverse order)

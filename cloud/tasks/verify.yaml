@@ -1,9 +1,30 @@
 ---
-- name: Require MQTT listener on the configured host address
+- name: Verify Docker published the MQTT port on the configured address
+  ansible.builtin.command:
+    argv: "{{ cloud_docker_args + ['compose', '--project-name', cloud_compose_project, '-f', cloud_root + '/compose.yaml', 'port', 'cloud-broker', '1883'] }}"
+    chdir: "{{ cloud_root }}"
+  register: cloud_mqtt_publication
+  changed_when: false
+  failed_when: cloud_mqtt_publication.rc != 0 or (cloud_cfg_mqtt_bind_ip ~ ':' ~ (cloud_cfg_mqtt_port | string)) not in (cloud_mqtt_publication.stdout_lines | map('trim') | list)
+- name: Require actual rootless MQTT host listening socket
+  ansible.builtin.command:
+    argv: [ss, '-H', '-ltn4']
+  register: cloud_mqtt_socket
+  changed_when: false
+  until: (cloud_cfg_mqtt_bind_ip ~ ':' ~ (cloud_cfg_mqtt_port | string)) in cloud_mqtt_socket.stdout.split()
+  retries: 10
+  delay: 2
+  when: cloud_cfg_require_overlay | bool and 'rootless' in cloud_docker_info.stdout | lower
+- name: Require MQTT TCP connectivity for unguarded standalone deployments
   ansible.builtin.wait_for:
     host: "{{ cloud_cfg_mqtt_bind_ip }}"
     port: "{{ cloud_cfg_mqtt_port | int }}"
     timeout: 60
+  when: not (cloud_cfg_require_overlay | bool)
+- name: Explain guarded overlay reachability test
+  ansible.builtin.debug:
+    msg: "Published MQTT address verified. The guard intentionally blocks local TCP connections to this address; run the Pi gateway cloud verification to test real VXLAN reachability."
+  when: cloud_cfg_require_overlay | bool
 - name: Test MQTT protocol inside the broker
   community.docker.docker_compose_v2_exec:
     service: cloud-broker

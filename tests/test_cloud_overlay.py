@@ -48,6 +48,15 @@ class CloudOverlayTests(unittest.TestCase):
         guards = self.load("cloud/tasks/overlay.yaml")
         self.assertEqual([t["name"] for t in guards if t.get("become")], ["Require loaded cloud segmentation guard"])
 
+    def test_guarded_overlay_does_not_probe_blocked_local_tcp(self):
+        tasks = self.load("cloud/tasks/verify.yaml")
+        wait = next(t for t in tasks if "ansible.builtin.wait_for" in t)
+        self.assertEqual(wait["when"], "not (cloud_cfg_require_overlay | bool)")
+        socket = next(t for t in tasks if t["name"] == "Require actual rootless MQTT host listening socket")
+        self.assertEqual(socket["ansible.builtin.command"]["argv"], ["ss", "-H", "-ltn4"])
+        self.assertIn("rootless", socket["when"])
+        self.assertTrue(any("community.docker.docker_compose_v2_exec" in t for t in tasks))
+
     def test_no_legacy_deployment(self):
         self.assertFalse((ROOT / "lab.sh").exists())
         self.assertFalse((ROOT / ".env.example").exists())
