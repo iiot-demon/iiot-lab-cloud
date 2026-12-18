@@ -16,27 +16,28 @@ jobs:
           python -m pip install -r analytics/requirements.txt
           python -m pip install -r requirements-dev.txt
           python -m pip install 'ansible-core>=2.17,<2.21'
+      - name: Install Docker Ansible collection
+        run: ansible-galaxy collection install -r requirements.yml
       - name: Check Ansible playbook syntax
         run: |
-          for playbook in ansible/playbooks/*.yml; do
-            ansible-playbook -i ansible/inventory.example.ini --syntax-check "$playbook"
+          for playbook in cloud/playbooks/*.yaml; do
+            ansible-playbook -i cloud/standalone.ini --syntax-check "$playbook"
           done
       - name: Check Python syntax
         run: python -m compileall -q analytics tests
-      - name: Check shell syntax
-        run: bash -n lab.sh
+      - name: Check flow synchronization
+        run: node --test tests/test_sync_flows.js
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Check Compose configuration
-        run: docker compose --env-file .env.example -f compose.yaml config --quiet
+        run: COMPOSE_DISABLE_ENV_FILE=1 docker compose -f compose.yaml config --quiet
       - name: Build analytics container
         run: docker build -t iiot-cloud-analytics:test ./analytics
       - name: Build Node-RED container
         run: docker build -t iiot-cloud-node-red:test ./node-red
       - name: End-to-end cloud smoke test
         run: |
-          cp .env.example .env
-          ./lab.sh deploy
+          ansible-playbook -i cloud/standalone.ini cloud/playbooks/up.yaml
           python - <<'PY'
           import json, time, urllib.request
           for _ in range(75):
@@ -51,8 +52,8 @@ jobs:
           else:
               raise SystemExit('Cloud MQTT/NodeRED/analytics did not become ready')
           PY
-          ./lab.sh verify
-          ./lab.sh demo
+          ansible-playbook -i cloud/standalone.ini cloud/playbooks/verify.yaml
+          ansible-playbook -i cloud/standalone.ini cloud/playbooks/demo.yaml -e cloud_confirm_demo=true
           python - <<'PY'
           import json, time, urllib.request
           for _ in range(45):
@@ -87,7 +88,7 @@ jobs:
           PY
       - name: Show logs on failure
         if: failure()
-        run: docker compose --env-file .env.example -f compose.yaml logs --tail=100 || true
+        run: COMPOSE_DISABLE_ENV_FILE=1 docker compose -f compose.yaml logs --tail=100 || true
       - name: Stop smoke-test containers
         if: always()
-        run: docker compose --env-file .env.example -f compose.yaml down || true
+        run: ansible-playbook -i cloud/standalone.ini cloud/playbooks/down.yaml || true

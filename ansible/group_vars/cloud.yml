@@ -1,2 +1,0 @@
-# Deployment on a distinct IT/Cloud host; no network or firewall mutations.
-cloud_deploy_dir: "{{ ansible_user_dir }}/iiot-project/iiot-lab-cloud"

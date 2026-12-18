@@ -1,0 +1,33 @@
+---
+- name: Stop IIoT cloud without removing volumes
+  hosts: cloud
+  gather_facts: true
+  become: false
+  vars_files: [../vars.yml]
+  environment: "{{ cloud_environment }}"
+  module_defaults:
+    community.docker.docker_compose_v2:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+    community.docker.docker_compose_v2_run:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+    community.docker.docker_compose_v2_exec:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+  tasks:
+    - name: Check user Docker context
+      ansible.builtin.import_tasks: ../tasks/preflight.yaml
+    - name: Stop and remove cloud containers and network, retain named volumes
+      community.docker.docker_compose_v2:
+        state: absent
+        remove_volumes: false

@@ -1,0 +1,95 @@
+---
+- name: Deploy IIoT cloud with Ansible
+  hosts: cloud
+  gather_facts: true
+  become: false
+  vars_files: [../vars.yml]
+  environment: "{{ cloud_environment }}"
+  module_defaults:
+    community.docker.docker_compose_v2:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+    community.docker.docker_compose_v2_run:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+    community.docker.docker_compose_v2_exec:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+  tasks:
+    - name: Check user Docker context
+      ansible.builtin.import_tasks: ../tasks/preflight.yaml
+    - name: Verify cloud overlay and guard
+      ansible.builtin.include_tasks: ../tasks/overlay.yaml
+      when: cloud_cfg_require_overlay | bool
+    - name: Stage application files on separate cloud host if requested
+      ansible.builtin.include_tasks: ../tasks/stage.yaml
+      when: cloud_cfg_stage_files | bool
+    - name: Validate Compose without a configuration file for environment variables
+      ansible.builtin.command:
+        argv: "{{ cloud_docker_args + ['compose', '--project-name', cloud_compose_project, '-f', cloud_root + '/compose.yaml', 'config', '--quiet'] }}"
+        chdir: "{{ cloud_root }}"
+      changed_when: false
+    - name: Validate Node-RED JSON
+      ansible.builtin.command:
+        argv: [python3, -m, json.tool, "{{ cloud_root }}/node-red/flows.json"]
+      changed_when: false
+    - name: Inspect existing cloud network
+      ansible.builtin.command:
+        argv: "{{ cloud_docker_args + ['network', 'inspect', cloud_compose_project + '_default'] }}"
+      register: cloud_network
+      changed_when: false
+      failed_when: cloud_network.rc != 0 and 'not found' not in cloud_network.stderr | lower and 'no such network' not in cloud_network.stderr | lower
+    - name: Require legacy bridge migration before changing network options
+      ansible.builtin.assert:
+        that: cloud_network.rc != 0 or (cloud_network.stdout | from_json)[0].Options.get('com.docker.network.bridge.name', '') == 'br-iiot-cloud'
+        fail_msg: "Run the cloud down playbook first to recreate the legacy network without removing volumes."
+    - name: Build Node-RED and compare versioned flows with the current volume
+      community.docker.docker_compose_v2_run:
+        service: node-red
+        entrypoint: node
+        argv: [/opt/iiot/sync-flows.js, --check]
+        build: true
+        no_deps: true
+        cleanup: true
+        tty: false
+        interactive: false
+      register: flow_check
+      changed_when: false
+    - name: Require known flow comparison result
+      ansible.builtin.assert:
+        that: "'FLOW_SYNC_REQUIRED' in flow_check.stdout or 'FLOW_SYNC_UNCHANGED' in flow_check.stdout"
+    - name: Stop Node-RED while replacing different flows
+      community.docker.docker_compose_v2:
+        services: [node-red]
+        dependencies: false
+        state: stopped
+      when: "'FLOW_SYNC_REQUIRED' in flow_check.stdout"
+    - name: Back up and atomically install versioned Node-RED flows
+      community.docker.docker_compose_v2_run:
+        service: node-red
+        entrypoint: node
+        argv: [/opt/iiot/sync-flows.js]
+        no_deps: true
+        cleanup: true
+        tty: false
+        interactive: false
+      register: flow_sync
+      changed_when: "'FLOW_SYNC_CHANGED' in flow_sync.stdout"
+      when: "'FLOW_SYNC_REQUIRED' in flow_check.stdout"
+    - name: Converge application stack and wait for health checks
+      community.docker.docker_compose_v2:
+        state: present
+        build: always
+        wait: true
+        wait_timeout: 180
+    - name: Verify cloud services
+      ansible.builtin.import_tasks: ../tasks/verify.yaml

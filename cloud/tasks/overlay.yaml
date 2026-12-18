@@ -1,0 +1,15 @@
+---
+- name: Inspect cloud overlay interface
+  ansible.builtin.command:
+    argv: [ip, -4, -j, addr, show, dev, "{{ cloud_cfg_bridge }}"]
+  register: cloud_addr
+  changed_when: false
+- name: Require configured cloud address on OVS bridge
+  ansible.builtin.assert:
+    that:
+      - (cloud_addr.stdout | from_json)[0].addr_info | selectattr('local', 'equalto', cloud_cfg_mqtt_bind_ip) | list | length == 1
+- name: Require loaded cloud segmentation guard
+  become: true
+  ansible.builtin.command:
+    argv: [nft, list, table, inet, iiot_cloud_guard]
+  changed_when: false

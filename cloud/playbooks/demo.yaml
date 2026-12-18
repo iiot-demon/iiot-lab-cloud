@@ -1,0 +1,38 @@
+---
+- name: Publish isolated synthetic cloud telemetry
+  hosts: cloud
+  gather_facts: true
+  become: false
+  vars_files: [../vars.yml]
+  environment: "{{ cloud_environment }}"
+  module_defaults:
+    community.docker.docker_compose_v2:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+    community.docker.docker_compose_v2_run:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+    community.docker.docker_compose_v2_exec:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+  tasks:
+    - name: Check user Docker context
+      ansible.builtin.import_tasks: ../tasks/preflight.yaml
+    - name: Require explicit isolated demo approval
+      ansible.builtin.assert:
+        that: cloud_confirm_demo | default(false) | bool
+        fail_msg: "Stop live Pi forwarding first, then pass -e cloud_confirm_demo=true."
+    - name: Publish synthetic telemetry
+      community.docker.docker_compose_v2_exec:
+        service: analytics
+        argv: [python, demo.py, --mode, "{{ cloud_demo_mode | default('incident') }}"]
+        tty: false

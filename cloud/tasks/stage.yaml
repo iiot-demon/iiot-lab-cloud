@@ -1,0 +1,24 @@
+---
+- name: Create remote application directories
+  ansible.builtin.file:
+    path: "{{ cloud_root }}/{{ item }}"
+    state: directory
+    mode: '0755'
+  loop: ["", analytics, mosquitto, node-red]
+- name: Copy versioned application files to remote checkout
+  ansible.builtin.copy:
+    src: "{{ cloud_source }}/{{ item }}"
+    dest: "{{ cloud_root }}/{{ item }}"
+    mode: '0644'
+  loop:
+    - compose.yaml
+    - analytics/Dockerfile
+    - analytics/requirements.txt
+    - analytics/model.py
+    - analytics/iot.py
+    - analytics/service.py
+    - analytics/demo.py
+    - mosquitto/insecure.conf
+    - node-red/Dockerfile
+    - node-red/flows.json
+    - node-red/sync-flows.js

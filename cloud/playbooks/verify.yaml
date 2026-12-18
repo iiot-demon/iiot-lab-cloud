@@ -1,0 +1,34 @@
+---
+- name: Verify IIoT cloud
+  hosts: cloud
+  gather_facts: true
+  become: false
+  vars_files: [../vars.yml]
+  environment: "{{ cloud_environment }}"
+  module_defaults:
+    community.docker.docker_compose_v2:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+    community.docker.docker_compose_v2_run:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+    community.docker.docker_compose_v2_exec:
+      project_src: "{{ cloud_root }}"
+      project_name: "{{ cloud_compose_project }}"
+      files: [compose.yaml]
+      cli_context: "{{ cloud_effective_context or omit }}"
+      docker_host: "{{ cloud_effective_host or omit }}"
+  tasks:
+    - name: Check user Docker context
+      ansible.builtin.import_tasks: ../tasks/preflight.yaml
+    - name: Verify cloud overlay and guard
+      ansible.builtin.include_tasks: ../tasks/overlay.yaml
+      when: cloud_cfg_require_overlay | bool
+    - name: Verify cloud services
+      ansible.builtin.import_tasks: ../tasks/verify.yaml

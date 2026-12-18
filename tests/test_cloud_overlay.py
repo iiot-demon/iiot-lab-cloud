@@ -1,36 +1,47 @@
 import unittest
 from pathlib import Path
 import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
+
 class CloudOverlayTests(unittest.TestCase):
-    def test_debian_cloud(self):
-        compose = yaml.safe_load((ROOT / "compose.yaml").read_text())
-        self.assertEqual(compose["networks"]["default"]["driver_opts"]["com.docker.network.bridge.name"], "br-iiot-cloud")
-        self.assertIn("cloud_bind_ip=172.30.99.2", (ROOT / "ansible/inventory.vxlan.ini").read_text())
-        for action in ("up", "verify", "down"):
-            play = yaml.safe_load((ROOT / "ansible/playbooks" / ("vxlan-" + action + ".yml")).read_text())[0]
+    def load(self, name):
+        return yaml.safe_load((ROOT / name).read_text())
+
+    def test_inventory_and_vars(self):
+        self.assertIn("cloud_mqtt_bind_ip=172.30.99.2", (ROOT / "cloud/host.ini").read_text())
+        self.assertIn("cloud_require_overlay=true", (ROOT / "cloud/host.ini").read_text())
+        values = self.load("cloud/vars.yml")
+        self.assertIn("cloud_mqtt_bind_ip | default", values["cloud_cfg_mqtt_bind_ip"])
+        self.assertEqual(values["cloud_environment"]["COMPOSE_DISABLE_ENV_FILE"], "1")
+        self.assertEqual(values["cloud_compose_project"], "iiot-cloud-s1")
+
+    def test_lifecycle_and_native_modules(self):
+        for action in ("up", "verify", "down", "demo"):
+            play = self.load("cloud/playbooks/" + action + ".yaml")[0]
             self.assertEqual(play["hosts"], "cloud")
             self.assertFalse(play["become"])
             self.assertTrue(play["gather_facts"])
-            self.assertEqual(play["tasks"][0]["ansible.builtin.import_tasks"], "../tasks/vxlan-docker.yml")
+            self.assertEqual(play["tasks"][0]["ansible.builtin.import_tasks"], "../tasks/preflight.yaml")
             for task in play["tasks"]:
-                if task.get("become"):
-                    self.assertIn(task["name"], {
-                        "Require active segmentation guard (infra ovs-host up first)",
-                        "Require guard",
-                        "Recover env ownership from previous rootful deployment",
-                    })
+                self.assertFalse(task.get("become", False))
+        up = self.load("cloud/playbooks/up.yaml")[0]["tasks"]
+        self.assertTrue(any("community.docker.docker_compose_v2" in t for t in up))
+        self.assertTrue(any("community.docker.docker_compose_v2_run" in t for t in up))
+        down = self.load("cloud/playbooks/down.yaml")[0]["tasks"][-1]
+        self.assertFalse(down["community.docker.docker_compose_v2"]["remove_volumes"])
 
-    def test_rootless_preflight(self):
-        tasks = yaml.safe_load((ROOT / "ansible/tasks/vxlan-docker.yml").read_text())
-        self.assertIn("user_uid", tasks[0]["ansible.builtin.assert"]["that"])
-        self.assertEqual(tasks[1]["ansible.builtin.command"]["argv"], ["docker", "info"])
-        self.assertTrue(all(not task.get("become") for task in tasks))
+    def test_privilege_and_rootless_context(self):
+        preflight = self.load("cloud/tasks/preflight.yaml")
+        self.assertIn("user_uid", preflight[0]["ansible.builtin.assert"]["that"])
+        self.assertTrue(all(not t.get("become") for t in preflight))
+        guards = self.load("cloud/tasks/overlay.yaml")
+        self.assertEqual([t["name"] for t in guards if t.get("become")], ["Require loaded cloud segmentation guard"])
 
-    def test_env_recovery_is_scoped(self):
-        play = yaml.safe_load((ROOT / "ansible/playbooks/vxlan-up.yml").read_text())[0]
-        task = next(t for t in play["tasks"] if t["name"] == "Recover env ownership from previous rootful deployment")
-        self.assertTrue(task["become"])
-        self.assertEqual(task["ansible.builtin.file"]["path"], "{{ cloud_root }}/.env")
-        self.assertFalse(task["ansible.builtin.file"]["follow"])
-        self.assertIn("cloud_env.stat.uid == 0", task["when"])
+    def test_no_legacy_deployment(self):
+        self.assertFalse((ROOT / "lab.sh").exists())
+        self.assertFalse((ROOT / ".env.example").exists())
+        for path in (ROOT / "cloud").rglob("*.yaml"):
+            text = path.read_text()
+            self.assertNotIn("lab.sh", text)
+            self.assertNotIn("argv: [bash", text)

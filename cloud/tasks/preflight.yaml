@@ -1,0 +1,42 @@
+---
+- name: Require non-root Docker application user
+  ansible.builtin.assert:
+    that: ansible_facts.user_uid | int != 0
+    fail_msg: "Run as your normal Docker user. Use -K only for the overlay firewall check."
+
+- name: Determine selected Docker context
+  ansible.builtin.command:
+    argv: [docker, context, show]
+  register: cloud_context_result
+  changed_when: false
+
+- name: Select Docker context or explicit socket from user's environment
+  ansible.builtin.set_fact:
+    cloud_effective_host: "{{ ansible_facts.env.DOCKER_HOST | default('') if not cloud_cfg_docker_context and not (ansible_facts.env.DOCKER_CONTEXT | default('')) else '' }}"
+
+- name: Resolve context and Docker command
+  ansible.builtin.set_fact:
+    cloud_effective_context: "{{ '' if cloud_effective_host else (cloud_cfg_docker_context or cloud_context_result.stdout | trim) }}"
+    cloud_docker_args: "{{ ['docker', '--host', cloud_effective_host] if cloud_effective_host else ['docker', '--context', (cloud_cfg_docker_context or cloud_context_result.stdout | trim)] }}"
+
+- name: Check selected Docker daemon
+  ansible.builtin.command:
+    argv: "{{ cloud_docker_args + ['info'] }}"
+  register: cloud_docker_info
+  changed_when: false
+  failed_when: false
+
+- name: Require reachable Docker daemon
+  ansible.builtin.assert:
+    that: cloud_docker_info.rc == 0
+    fail_msg: "Docker unavailable for this context/socket: {{ cloud_docker_info.stderr }}. For rootless Docker, check systemctl --user status docker."
+
+- name: Require Docker Compose plugin
+  ansible.builtin.command:
+    argv: "{{ cloud_docker_args + ['compose', 'version'] }}"
+  changed_when: false
+
+- name: Report rootless isolation limitation
+  ansible.builtin.debug:
+    msg: "Rootless Docker: the cloud bridge is in the rootless namespace. Host FORWARD rules do not certify container egress isolation."
+  when: "'rootless' in cloud_docker_info.stdout | lower"

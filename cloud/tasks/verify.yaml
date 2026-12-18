@@ -1,0 +1,30 @@
+---
+- name: Require MQTT listener on the configured host address
+  ansible.builtin.wait_for:
+    host: "{{ cloud_cfg_mqtt_bind_ip }}"
+    port: "{{ cloud_cfg_mqtt_port | int }}"
+    timeout: 60
+- name: Test MQTT protocol inside the broker
+  community.docker.docker_compose_v2_exec:
+    service: cloud-broker
+    argv: [mosquitto_pub, -h, 127.0.0.1, -t, iiot/cloud/verification, -m, ok, -q, '1']
+    tty: false
+  changed_when: false
+- name: Check analytics HTTP health and MQTT connection
+  ansible.builtin.uri:
+    url: "http://{{ cloud_cfg_analytics_bind_ip }}:{{ cloud_cfg_analytics_port }}/health"
+    return_content: true
+    status_code: 200
+  register: analytics_health
+  until: analytics_health.status | default(0) == 200 and (analytics_health.json | default({})).mqtt_connected | default(false) | bool
+  retries: 30
+  delay: 2
+- name: Check Node-RED dashboard JSON
+  ansible.builtin.uri:
+    url: "http://{{ cloud_cfg_node_red_bind_ip }}:{{ cloud_cfg_node_red_port }}/iiot/status"
+    return_content: true
+    status_code: 200
+  register: node_red_health
+  until: node_red_health.status | default(0) == 200 and (node_red_health.json | default({})).devices is defined
+  retries: 30
+  delay: 2

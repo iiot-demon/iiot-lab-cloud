@@ -44,6 +44,4 @@ Use the real Debian simulation console, not the cloud demo, when Pi forwarding i
 - Shake the phone -> abrupt_acceleration_change if threshold crossed; adjust placement and interpretation.
 - Restore device -> next valid advancing observation reevaluates status.
 
-Standalone: ./lab.sh demo publishes synthetic normal and incident samples then
-stops, so they eventually become stale. ./lab.sh demo --mode normal exercises
-normal IoT samples. The process portion still exercises the degraded-cycle path.
+Standalone: run cloud/playbooks/demo.yaml with cloud/standalone.ini and -e cloud_confirm_demo=true to publish synthetic normal and incident samples; they eventually become stale. Add -e cloud_demo_mode=normal to exercise normal IoT samples. The process portion still exercises the degraded-cycle path.

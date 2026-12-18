@@ -6,12 +6,12 @@ Existing OT: br-sim / vxlan0 / VNI 100 / 172.30.88.0/24. New cloud: br-cloud / v
 
 1. Debian: in iiot-lab-infra, run `ansible-playbook -i ovs-host/inventory.ini ovs-host/playbooks/up.yaml -K` then the matching verify.yaml. Keep existing OT services running or start using ot/playbooks/up.yaml.
 2. Pi: in iiot-lab-gateway, run `ansible-playbook -i ovs-host/host.ini ovs-host/playbooks/up.yaml -K` then the matching verify.yaml. Start the core gateway with `ansible-playbook -i gateway/host.ini gateway/playbooks/up.yaml -K` if not already running.
-3. Debian: in iiot-lab-cloud, run `ansible-playbook -i ansible/inventory.vxlan.ini ansible/playbooks/vxlan-up.yml -K` then vxlan-verify.yml. If migrating an existing cloud stack, stop it first with its old `./lab.sh down` (volumes retained). Browse http://127.0.0.1:1880/iiot on Debian (or SSH local port forwarding).
+3. Debian: in iiot-lab-cloud, run `ansible-playbook -i cloud/host.ini cloud/playbooks/up.yaml -K` then cloud/playbooks/verify.yaml with the same inventory. Install the collection with ansible-galaxy collection install -r requirements.yml. If the previous stack uses an incompatible default network, run cloud/playbooks/down.yaml first (volumes retained). Browse http://127.0.0.1:1880/iiot on Debian (or SSH local port forwarding).
 4. Pi: in iiot-lab-gateway run `ansible-playbook -i gateway/host.ini gateway/playbooks/cloud-up.yaml -K` then cloud-verify.yaml.
 
 ## Rootless cloud deployment
 
-Run the Debian cloud playbooks as the logged-in Docker user (e.g. vboxuser), never with sudo. Use -K only to allow Ansible to inspect nftables and recover a root-owned .env from older deployments. Docker CLI uses your existing context; do not point it to the root daemon. Check `docker info`, `docker context ls` and `systemctl --user status docker` before deployment. For persistence after logout, configure the user Docker service and user lingering if desired.
+Run the Debian cloud playbooks as the logged-in Docker user (e.g. vboxuser), never with sudo. Use -K only to allow Ansible to inspect nftables. Older .env files are ignored and may be archived manually. Docker CLI uses your existing context; do not point it to the root daemon. Check `docker info`, `docker context ls` and `systemctl --user status docker` before deployment. For persistence after logout, configure the user Docker service and user lingering if desired.
 
 RootlessKit places the cloud Docker bridge inside a separate namespace. The host prerouting guard restricts incoming connections to 172.30.99.2:1884 before the rootless port proxy, but the host FORWARD rules referring to br-iiot-cloud cannot enforce rootless container egress. This workflow does not claim complete rootless isolation. Verify direct OT-to-cloud denial and Pi-to-cloud access on the live lab; use a separate VM or a separately designed namespace egress policy for a stronger boundary. See https://docs.docker.com/engine/security/rootless/troubleshoot/.
 
@@ -21,4 +21,4 @@ From Debian run `docker compose exec cloud-broker mosquitto_sub -h 127.0.0.1 -t 
 
 ## Stop (reverse order)
 
-Pi cloud-down.yaml, Debian vxlan-down.yml, then stop optional phone/core gateway and OT services if removing networks. Both ovs-host down.yaml playbooks require `-e confirm_network_down=true`. No physical network configuration is changed. Do not disable guards while the cloud stack is active.
+Pi cloud-down.yaml, Debian cloud/playbooks/down.yaml, then stop optional phone/core gateway and OT services if removing networks. Both ovs-host down.yaml playbooks require `-e confirm_network_down=true`. No physical network configuration is changed. Do not disable guards while the cloud stack is active.
