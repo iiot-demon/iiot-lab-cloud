@@ -31,6 +31,16 @@ class CloudOverlayTests(unittest.TestCase):
         down = self.load("cloud/playbooks/down.yaml")[0]["tasks"][-1]
         self.assertFalse(down["community.docker.docker_compose_v2"]["remove_volumes"])
 
+    def test_compose_run_compatible_with_older_cli(self):
+        play = self.load("cloud/playbooks/up.yaml")[0]
+        runs = [t["community.docker.docker_compose_v2_run"] for t in play["tasks"]
+                if "community.docker.docker_compose_v2_run" in t]
+        self.assertEqual(len(runs), 2)
+        for run in runs:
+            self.assertNotEqual(run.get("interactive"), False)
+            self.assertFalse(run["tty"])
+            self.assertTrue(run["cleanup"])
+
     def test_privilege_and_rootless_context(self):
         preflight = self.load("cloud/tasks/preflight.yaml")
         self.assertIn("user_uid", preflight[0]["ansible.builtin.assert"]["that"])

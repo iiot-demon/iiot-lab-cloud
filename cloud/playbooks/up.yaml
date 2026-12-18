@@ -61,7 +61,6 @@
         no_deps: true
         cleanup: true
         tty: false
-        interactive: false
       register: flow_check
       changed_when: false
     - name: Require known flow comparison result
@@ -81,7 +80,6 @@
         no_deps: true
         cleanup: true
         tty: false
-        interactive: false
       register: flow_sync
       changed_when: "'FLOW_SYNC_CHANGED' in flow_sync.stdout"
       when: "'FLOW_SYNC_REQUIRED' in flow_check.stdout"
