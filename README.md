@@ -114,3 +114,7 @@ ansible-playbook -i ansible/inventory.ini ansible/playbooks/verify.yml
 ```
 
 The playbook installs cloud app files into `~/iiot-project/iiot-lab-cloud` on the IT host. It copies `.env.example` to `.env` only if missing. To attach the Pi, edit the remote host's `.env` and re-run deployment. Use the direct `./lab.sh` deployment *or* the Ansible-managed deployment, not two separately deployed instances of the stack on the same host.
+
+## Debian cloud VXLAN simulation
+
+See [local cloud VXLAN workflow](docs/cloud-vxlan.md) for the separate cloud network and coordinated Ansible deployment.

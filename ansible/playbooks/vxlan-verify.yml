@@ -1,0 +1,18 @@
+---
+- name: Verify Debian cloud deployment
+  hosts: cloud
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Require guard
+      ansible.builtin.command: nft list table inet iiot_cloud_guard
+      changed_when: false
+    - name: Require broker TCP listener on cloud address
+      ansible.builtin.wait_for:
+        host: "{{ cloud_bind_ip }}"
+        port: 1884
+        timeout: 15
+    - name: Check MQTT, analytics and Node-RED
+      ansible.builtin.command:
+        argv: [bash, "{{ playbook_dir }}/../../lab.sh", verify]
+      changed_when: false

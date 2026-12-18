@@ -1,0 +1,65 @@
+---
+- name: Deploy cloud on Debian cloud VXLAN
+  hosts: cloud
+  gather_facts: false
+  become: true
+  vars:
+    cloud_root: "{{ playbook_dir }}/../.."
+  tasks:
+    - name: Require configured cloud address
+      ansible.builtin.command:
+        argv: [ip, -4, -j, addr, show, dev, "{{ cloud_bridge }}"]
+      register: cloud_addr
+      changed_when: false
+    - name: Confirm cloud bridge address
+      ansible.builtin.assert:
+        that: (cloud_addr.stdout | from_json)[0].addr_info | selectattr('local', 'equalto', cloud_bind_ip) | list | length == 1
+    - name: Require active segmentation guard (infra ovs-host up first)
+      ansible.builtin.command: nft list table inet iiot_cloud_guard
+      changed_when: false
+    - name: Require Docker Compose
+      ansible.builtin.command: docker compose version
+      changed_when: false
+    - name: Check existing cloud Docker network
+      ansible.builtin.command:
+        argv: [docker, network, inspect, iiot-cloud-s1_default]
+      register: existing_cloud_network
+      changed_when: false
+      failed_when: false
+    - name: Require migration of legacy cloud Docker bridge
+      ansible.builtin.assert:
+        that: existing_cloud_network.rc != 0 or (existing_cloud_network.stdout | from_json)[0].Options.get('com.docker.network.bridge.name', '') == 'br-iiot-cloud'
+        fail_msg: "Stop the old cloud stack with lab.sh down before migrating (volumes retained)."
+    - name: Install initial env without overwriting existing config
+      ansible.builtin.copy:
+        src: "{{ cloud_root }}/.env.example"
+        dest: "{{ cloud_root }}/.env"
+        mode: '0600'
+        force: false
+    - name: Bind MQTT only on the cloud overlay and keep management local
+      ansible.builtin.lineinfile:
+        path: "{{ cloud_root }}/.env"
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.value }}"
+      loop:
+        - {key: CLOUD_MQTT_BIND_IP, value: "{{ cloud_bind_ip }}"}
+        - {key: CLOUD_MQTT_PORT, value: '1884'}
+        - {key: NODE_RED_BIND_IP, value: '127.0.0.1'}
+        - {key: NODE_RED_PORT, value: '1880'}
+        - {key: ANALYTICS_BIND_IP, value: '127.0.0.1'}
+        - {key: ANALYTICS_PORT, value: '8008'}
+    - name: Validate Compose and dashboard
+      ansible.builtin.command:
+        argv: [bash, "{{ cloud_root }}/lab.sh", validate]
+      changed_when: false
+    - name: Deploy existing cloud stack
+      ansible.builtin.command:
+        argv: [bash, "{{ cloud_root }}/lab.sh", deploy]
+    - name: Verify services
+      ansible.builtin.command:
+        argv: [bash, "{{ cloud_root }}/lab.sh", verify]
+      register: cloud_verify
+      until: cloud_verify.rc == 0
+      retries: 20
+      delay: 3
+      changed_when: false
