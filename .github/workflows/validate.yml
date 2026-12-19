@@ -23,6 +23,11 @@ jobs:
           for playbook in cloud/playbooks/*.yaml; do
             ansible-playbook -i cloud/standalone.ini --syntax-check "$playbook"
           done
+      - name: Check insecure entry points
+        working-directory: insecure
+        run: |
+          ansible-playbook --syntax-check up.yaml
+          ansible-playbook --syntax-check verify-live.yaml
       - name: Check Python syntax
         run: python -m compileall -q analytics tests
       - name: Check flow synchronization

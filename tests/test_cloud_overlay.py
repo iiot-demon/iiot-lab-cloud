@@ -8,6 +8,18 @@ class CloudOverlayTests(unittest.TestCase):
     def load(self, name):
         return yaml.safe_load((ROOT / name).read_text())
 
+    def test_insecure_entrypoints_and_live_heartbeat(self):
+        self.assertIn("../cloud/host.ini", (ROOT / "insecure/ansible.cfg").read_text())
+        self.assertEqual(self.load("insecure/up.yaml")[0]["ansible.builtin.import_playbook"],
+                         "../cloud/playbooks/up.yaml")
+        self.assertEqual(self.load("insecure/verify-live.yaml")[0]["ansible.builtin.import_playbook"],
+                         "../cloud/playbooks/verify-live.yaml")
+        live = self.load("cloud/playbooks/verify-live.yaml")[0]
+        self.assertFalse(live["become"])
+        command = live["tasks"][1]["ansible.builtin.command"]["argv"]
+        self.assertIn("factory/ot/gateway/status", command)
+        self.assertIn("'-R', '-C', '1', '-W', '45'", command)
+
     def test_inventory_and_vars(self):
         self.assertIn("cloud_mqtt_bind_ip=172.30.99.2", (ROOT / "cloud/host.ini").read_text())
         self.assertIn("cloud_require_overlay=true", (ROOT / "cloud/host.ini").read_text())

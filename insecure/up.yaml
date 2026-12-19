@@ -1,0 +1,3 @@
+---
+# The Debian infrastructure owns br-cloud and its guard; cloud startup only consumes it.
+- ansible.builtin.import_playbook: ../cloud/playbooks/up.yaml

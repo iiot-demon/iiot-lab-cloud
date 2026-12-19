@@ -2,6 +2,17 @@
 
 Simulated IT/cloud layer: Mosquitto, Node-RED dashboard, and advisory anomaly detection. The cloud consumes telemetry only; it does not control OT devices or host Wazuh Manager.
 
+## Complete insecure startup
+
+From the normal Docker user on Debian, after infra configures the overlays:
+
+```bash
+cd insecure
+ansible-playbook up.yaml -K
+```
+
+Once the Pi is running, use `ansible-playbook verify-live.yaml` to check new gateway telemetry. See [insecure startup](insecure/README.md).
+
 ## Ansible lifecycle
 
 Requirements: Linux, Docker Engine with Compose v2 plugin, Ansible Core, and the community.docker collection. Run as the normal Docker user (supports rootless). Install collection:

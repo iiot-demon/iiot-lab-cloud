@@ -1,0 +1,29 @@
+---
+- name: Require live gateway telemetry at the cloud broker
+  hosts: cloud
+  gather_facts: true
+  become: false
+  vars_files: [../vars.yml]
+  environment: "{{ cloud_environment }}"
+  tasks:
+    - name: Check user Docker context
+      ansible.builtin.import_tasks: ../tasks/preflight.yaml
+
+    - name: Wait for a new non-retained gateway heartbeat inside the broker
+      ansible.builtin.command:
+        argv: "{{ cloud_docker_args + ['compose', '--project-name', cloud_compose_project, '-f', cloud_root + '/compose.yaml', 'exec', '-T', 'cloud-broker', 'mosquitto_sub', '-h', '127.0.0.1', '-t', 'factory/ot/gateway/status', '-R', '-C', '1', '-W', '45'] }}"
+        chdir: "{{ cloud_root }}"
+      register: gateway_heartbeat
+      changed_when: false
+
+    - name: Verify the gateway reported all four operational endpoints
+      ansible.builtin.assert:
+        that:
+          - (gateway_heartbeat.stdout | from_json).source == 'pi-gateway'
+          - "['temperature', 'level', 'heater', 'valve'] | difference((gateway_heartbeat.stdout | from_json).connected | default([])) | length == 0"
+          - (gateway_heartbeat.stdout | from_json).errors | default({}) | length == 0
+        fail_msg: "Cloud received telemetry, but the gateway did not report all four OT devices healthy."
+
+    - name: Report received live gateway telemetry
+      ansible.builtin.debug:
+        msg: "{{ gateway_heartbeat.stdout | from_json }}"
