@@ -17,6 +17,7 @@
     - analytics/model.py
     - analytics/iot.py
     - analytics/service.py
+    - analytics/transport_tls.py
     - analytics/demo.py
     - mosquitto/insecure.conf
     - node-red/Dockerfile

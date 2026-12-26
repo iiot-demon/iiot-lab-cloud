@@ -9,6 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import paho.mqtt.client as mqtt
+from transport_tls import mqtt_tls
 
 from model import ProcessAnalyzer
 from iot import IoTAnalyzer, TOPICS
@@ -130,6 +131,7 @@ def main():
     client.on_connect = on_connect
     client.on_disconnect = on_disconnect
     client.on_message = on_message
+    mqtt_tls(client)
     client.connect_async(os.getenv("MQTT_HOST", "cloud-broker"),
                          int(os.getenv("MQTT_PORT", "1883")), 30)
     threading.Thread(target=watchdog, args=(client,), daemon=True).start()

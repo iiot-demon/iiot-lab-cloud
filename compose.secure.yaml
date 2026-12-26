@@ -1,0 +1,212 @@
+# Scenario 2 PKI transport; use secure lifecycle only.
+name: iiot-cloud-s2
+services:
+  cloud-broker:
+    image: eclipse-mosquitto:2.0
+    restart: unless-stopped
+    volumes:
+    - mqtt-data:/mosquitto/data
+    - ./mosquitto/secure.conf:/mosquitto/config/mosquitto.conf:ro
+    - ./mosquitto/secure.acl:/mosquitto/config/secure.acl:ro
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-broker/ca.pem
+      target: /run/iiot-pki/broker/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-broker/peer-ca.pem
+      target: /run/iiot-pki/broker/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-broker/cert.pem
+      target: /run/iiot-pki/broker/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-broker/key.pem
+      target: /run/iiot-pki/broker/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-health/ca.pem
+      target: /run/iiot-pki/health/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-health/peer-ca.pem
+      target: /run/iiot-pki/health/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-health/cert.pem
+      target: /run/iiot-pki/health/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-health/key.pem
+      target: /run/iiot-pki/health/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    ports:
+    - 172.30.99.2:1884:1883/tcp
+    healthcheck:
+      test:
+      - CMD
+      - mosquitto_pub
+      - -h
+      - 127.0.0.1
+      - -p
+      - '1883'
+      - -V
+      - mqttv5
+      - --cafile
+      - /run/iiot-pki/health/ca.pem
+      - --cert
+      - /run/iiot-pki/health/cert.pem
+      - --key
+      - /run/iiot-pki/health/key.pem
+      - -q
+      - '1'
+      - -t
+      - iiot/cloud/health
+      - -m
+      - ok
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+  node-red:
+    build: ./node-red
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      FLOWS: flows.json
+    ports:
+    - 127.0.0.1:1880:1880/tcp
+    volumes:
+    - node-red-data:/data
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-nodered/ca.pem
+      target: /run/iiot-pki/mqtt/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-nodered/peer-ca.pem
+      target: /run/iiot-pki/mqtt/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-nodered/cert.pem
+      target: /run/iiot-pki/mqtt/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-nodered/key.pem
+      target: /run/iiot-pki/mqtt/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-web/ca.pem
+      target: /run/iiot-pki/web/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-web/peer-ca.pem
+      target: /run/iiot-pki/web/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-web/cert.pem
+      target: /run/iiot-pki/web/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-web/key.pem
+      target: /run/iiot-pki/web/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - ./node-red/secure-start.js:/opt/iiot/secure-start.js:ro
+    - ./node-red/secure-settings.js:/opt/iiot/secure-settings.js:ro
+    depends_on:
+      cloud-broker:
+        condition: service_healthy
+    entrypoint:
+    - node
+    - /opt/iiot/secure-start.js
+  analytics:
+    build: ./analytics
+    restart: unless-stopped
+    environment:
+      MQTT_HOST: cloud-broker
+      MQTT_PORT: '1883'
+      ANALYTICS_HTTP_HOST: 127.0.0.1
+      ANALYTICS_HTTP_PORT: '8000'
+      GATEWAY_STALE_SECONDS: '12'
+      IOT_STALE_SECONDS: ${IOT_STALE_SECONDS:-12}
+      OCCUPANCY_LIMIT: ${OCCUPANCY_LIMIT:-2}
+      MQTT_TLS_DIR: /run/iiot-pki/mqtt
+      IIOT_TLS_REQUIRED: '1'
+    depends_on:
+      cloud-broker:
+        condition: service_healthy
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',
+        timeout=2).read()
+      interval: 20s
+      timeout: 4s
+      retries: 5
+      start_period: 40s
+    volumes:
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-analytics/ca.pem
+      target: /run/iiot-pki/mqtt/ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-analytics/peer-ca.pem
+      target: /run/iiot-pki/mqtt/peer-ca.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-analytics/cert.pem
+      target: /run/iiot-pki/mqtt/cert.pem
+      read_only: true
+      bind:
+        create_host_path: false
+    - type: bind
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-analytics/key.pem
+      target: /run/iiot-pki/mqtt/key.pem
+      read_only: true
+      bind:
+        create_host_path: false
+volumes:
+  mqtt-data: null
+  node-red-data: null
+networks:
+  default:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-iiot-cloud
