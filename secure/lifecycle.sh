@@ -19,7 +19,20 @@ preflight() {
 case "${1:-}" in
   preflight) preflight ;;
   up) preflight; "${compose[@]}" up -d --build --wait --wait-timeout 180 ;;
-  verify) preflight; "${compose[@]}" ps; "${compose[@]}" exec -T cloud-broker mosquitto_pub -h 127.0.0.1 -V mqttv5 -p 1883 --cafile /run/iiot-pki/health/ca.pem --cert /run/iiot-pki/health/cert.pem --key /run/iiot-pki/health/key.pem -q 1 -t iiot/cloud/health -m ok ;;
+  verify)
+    preflight
+    "${compose[@]}" ps
+    "${compose[@]}" exec -T cloud-broker mosquitto_sub -h 127.0.0.1 -V mqttv5 -p 1883 \
+      --cafile /run/iiot-pki/health/ca.pem --cert /run/iiot-pki/health/cert.pem --key /run/iiot-pki/health/key.pem \
+      -R -C 1 -W 30 -t factory/ot/gateway/status | python3 -c '
+import datetime,json,sys
+d=json.load(sys.stdin)
+age=(datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(d["timestamp"])).total_seconds()
+assert d["source"]=="pi-gateway" and -5 <= age <= 30, "stale or unexpected gateway heartbeat"
+assert set(d["connected"])=={"temperature","level","heater","valve"} and not d["errors"], "gateway reported device errors"
+print("Fresh encrypted gateway telemetry verified for all four OT devices")
+'
+    ;;
   down) : "${IIOT_PKI_DIR:?Set bundle path}"; "${compose[@]}" down ;;
   *) echo "Usage: IIOT_PKI_DIR=/absolute/path bash secure/lifecycle.sh preflight|up|verify|down"; exit 2 ;;
 esac

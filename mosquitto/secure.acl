@@ -1,5 +1,6 @@
 user cloud-health
 topic write iiot/cloud/health
+topic read factory/ot/gateway/status
 
 user gateway-forwarder-target
 topic write factory/ot/#
