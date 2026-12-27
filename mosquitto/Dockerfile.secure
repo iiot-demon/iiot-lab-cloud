@@ -1,0 +1,4 @@
+FROM eclipse-mosquitto:2.0
+# Versioned non-secret configuration; leaf keys are still staged separately.
+COPY --chown=1883:1883 --chmod=0444 secure.conf /mosquitto/config/mosquitto.conf
+COPY --chown=1883:1883 --chmod=0444 secure.acl /mosquitto/config/secure.acl

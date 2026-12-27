@@ -19,12 +19,13 @@ services:
       options:
         max-size: "5m"
         max-file: "3"
-    image: eclipse-mosquitto:2.0
+    build:
+      context: ./mosquitto
+      dockerfile: Dockerfile.secure
+    image: iiot-cloud-broker-s2:local
     restart: unless-stopped
     volumes:
     - mqtt-data:/mosquitto/data
-    - ./mosquitto/secure.conf:/mosquitto/config/mosquitto.conf:ro
-    - ./mosquitto/secure.acl:/mosquitto/config/secure.acl:ro
     - type: bind
       source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-broker/ca.pem
       target: /run/iiot-pki/broker/ca.pem
@@ -175,8 +176,6 @@ services:
       read_only: true
       bind:
         create_host_path: false
-    - ./node-red/secure-start.js:/opt/iiot/secure-start.js:ro
-    - ./node-red/secure-settings.js:/opt/iiot/secure-settings.js:ro
     depends_on:
       cloud-broker:
         condition: service_healthy

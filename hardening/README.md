@@ -45,3 +45,8 @@ Cloud runtime verification is on demand; logs are bounded. The host timer is
 installed for the OT and gateway deployments only. The existing cloud user
 does not receive any extra privileges.
 
+
+Secure broker configuration, ACLs and Node-RED startup/settings are built into
+read-only images instead of bind-mounting repository files. This avoids host
+UID/mode differences on rootless Docker. Private PKI files are never built
+into images; the per-service staging step is unchanged.
