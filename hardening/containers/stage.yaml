@@ -23,5 +23,4 @@
              iiot_stage_image, 'python', '-B', '/runtime.py', 'stage'] }}"
     stdin: "{{ iiot_plan.stdout }}"
   register: iiot_stage
-  changed_when: (iiot_stage.stdout | from_json).changed
-  no_log: true
+  changed_when: iiot_stage.rc == 0 and (iiot_stage.stdout | from_json).changed

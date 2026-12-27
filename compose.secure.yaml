@@ -183,6 +183,18 @@ services:
     entrypoint:
     - node
     - /opt/iiot/secure-start.js
+    # The upstream image probes plain HTTP; the secure dashboard requires mTLS.
+    # Check local listener liveness only; the operator certificate stays outside.
+    healthcheck:
+      test:
+      - CMD
+      - node
+      - -e
+      - "const s=require('node:net').connect(1880,'127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));s.setTimeout(3000,()=>process.exit(1));"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
   analytics:
     user: "21201:21201"
     labels:

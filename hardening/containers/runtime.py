@@ -42,8 +42,11 @@ def policy(config, bundle):
         require(not service.get("devices") and service.get("pid") != "host"
                 and service.get("network_mode") != "host", f"{name}: unsafe host access")
         mounts = []
+        binds = {}
         for mount in service.get("volumes", []):
             target = mount["target"]
+            if mount["type"] == "bind":
+                binds[target] = mount["source"]
             if not target.startswith("/run/iiot-pki/"):
                 require(mount["type"] == "volume" or
                         (mount["type"] == "bind" and mount.get("read_only")),
@@ -59,7 +62,7 @@ def policy(config, bundle):
                     f"{name}: unexpected credential")
             mounts.append({"path": str(rel), "target": target})
         require(mounts, f"{name}: missing credentials")
-        result[name] = dict(uid=uid, mounts=mounts, memory=memory_bytes(service["mem_limit"]),
+        result[name] = dict(uid=uid, mounts=mounts, binds=binds, memory=memory_bytes(service["mem_limit"]),
                             cpus=float(service["cpus"]), pids=int(service["pids_limit"]))
     return {"project": config["name"], "services": result}
 
@@ -143,8 +146,8 @@ def config_checks(name, c, expected, apparmor, rootless):
     require(h["ReadonlyRootfs"] and not h["Privileged"] and
             {x.upper().removeprefix("CAP_") for x in h.get("CapDrop") or []} == {"ALL"}
             and not h.get("CapAdd"), f"{name}: unsafe capabilities/rootfs")
-    require("no-new-privileges" in str(h.get("SecurityOpt")) and
-            "unconfined" not in str(h.get("SecurityOpt")), f"{name}: unsafe security options")
+    require(h.get("SecurityOpt") in (["no-new-privileges"], ["no-new-privileges:true"]),
+            f"{name}: unexpected security options")
     if apparmor:
         require(c.get("AppArmorProfile") == "docker-default", f"{name}: default AppArmor not applied")
     require((rootless or h["Memory"] == expected["memory"] and
@@ -156,6 +159,8 @@ def config_checks(name, c, expected, apparmor, rootless):
             h["LogConfig"]["Config"].get("max-size") == "5m" and
             h["LogConfig"]["Config"].get("max-file") == "3", f"{name}: log bounds missing")
     mounts = {m["Destination"]: m for m in c["Mounts"]}
+    actual_binds = {m["Destination"]: m["Source"] for m in c["Mounts"] if m["Type"] == "bind"}
+    require(actual_binds == expected["binds"], f"{name}: bind inventory differs")
     for m in expected["mounts"]:
         actual = mounts.get(m["target"], {})
         require(actual and not actual["RW"] and actual["Type"] == "bind"
@@ -168,8 +173,20 @@ def config_checks(name, c, expected, apparmor, rootless):
             f"{name}: stopped, restarting, unhealthy, or OOM killed")
 
 
+def engine():
+    info = json.loads(docker("info", "--format", "{{json .}}"))
+    sec = info["SecurityOptions"]
+    require(any("name=seccomp" in opt for opt in sec), "Docker seccomp support required")
+    rootless = any("name=rootless" in opt for opt in sec)
+    if not rootless:
+        require(str(info["CgroupVersion"]) == "2" and all(info.get(k) for k in
+                ("MemoryLimit", "PidsLimit")) and (info.get("CpuCfsQuota") or info.get("CPUCfsQuota")),
+                "Docker needs cgroup v2 memory, pids and CPU quota support. Inspect docker info; kernel changes are manual.")
+    return sec
+
+
 def check(plan, live=True):
-    sec = json.loads(docker("info", "--format", "{{json .SecurityOptions}}"))
+    sec = engine()
     apparmor = any("name=apparmor" in opt for opt in sec)
     rootless = any("name=rootless" in opt for opt in sec)
     require(any("name=seccomp" in opt for opt in sec), "Docker seccomp support required")
@@ -216,6 +233,8 @@ def main():
         print(json.dumps(policy(json.load(sys.stdin), sys.argv[2])))
     elif mode == "stage":
         stage(json.load(sys.stdin), Path("/source"), Path("/stage"))
+    elif mode == "engine":
+        engine()
     elif mode == "verify":
         check(json.load(sys.stdin))
     elif mode == "monitor":
