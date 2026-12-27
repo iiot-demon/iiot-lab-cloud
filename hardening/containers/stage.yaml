@@ -1,0 +1,26 @@
+- name: Check existing private staging root (never follow symlinks)
+  ansible.builtin.stat:
+    path: "{{ iiot_stage_dir }}"
+    follow: false
+  register: iiot_stage_stat
+- name: Reject unsafe staging roots
+  ansible.builtin.assert:
+    that:
+      - not iiot_stage_stat.stat.exists or (iiot_stage_stat.stat.isdir and not iiot_stage_stat.stat.islnk and iiot_stage_stat.stat.mode == '0700')
+- name: Create private runtime credential directory
+  ansible.builtin.file:
+    path: "{{ iiot_stage_dir }}"
+    state: directory
+    mode: '0700'
+- name: Stage per-service credential copies in the Docker UID namespace
+  ansible.builtin.command:
+    argv: "{{ iiot_docker_prefix + ['docker', 'run', '--rm', '-i', '--network', 'none',
+             '--read-only', '--cap-drop', 'ALL', '--cap-add', 'CHOWN', '--cap-add', 'DAC_OVERRIDE',
+             '--security-opt', 'no-new-privileges:true', '--user', '0:0',
+             '--mount', 'type=bind,src=' + iiot_pki_dir + ',dst=/source,readonly',
+             '--mount', 'type=bind,src=' + iiot_stage_dir + ',dst=/stage',
+             '--mount', 'type=bind,src=' + iiot_runtime_helper + ',dst=/runtime.py,readonly',
+             iiot_stage_image, 'python', '-B', '/runtime.py', 'stage'] }}"
+    stdin: "{{ iiot_plan.stdout }}"
+  register: iiot_stage
+  changed_when: iiot_stage.rc == 0 and (iiot_stage.stdout | from_json).changed
