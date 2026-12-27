@@ -47,7 +47,10 @@ def policy(config, bundle):
             target = mount["target"]
             if mount["type"] == "bind":
                 binds[target] = mount["source"]
-            if not target.startswith("/run/iiot-pki/"):
+            broker_identity = name == "cloud-broker" and target in {
+                "/etc/mosquitto/certs/" + cert for cert in ("ca.pem", "peer-ca.pem", "cert.pem", "key.pem")
+            }
+            if not (target.startswith("/run/iiot-pki/") or broker_identity):
                 require(mount["type"] == "volume" or
                         (mount["type"] == "bind" and mount.get("read_only")),
                         f"{name}: unexpected writable bind")
