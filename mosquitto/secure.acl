@@ -1,0 +1,14 @@
+user cloud-health
+topic write iiot/cloud/health
+topic read factory/ot/gateway/status
+
+user gateway-forwarder-target
+topic write factory/ot/#
+
+user cloud-analytics
+topic read factory/ot/#
+topic write factory/analytics/#
+
+user cloud-nodered
+topic read factory/ot/#
+topic read factory/analytics/#

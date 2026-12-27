@@ -1,0 +1,11 @@
+---
+- name: Scenario 2 container hardening
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  any_errors_fatal: true
+  vars_files: [../containers/vars.yml]
+  environment: "{{ iiot_env }}"
+  tasks:
+    - ansible.builtin.import_tasks: ../containers/preflight.yaml
+    - ansible.builtin.import_tasks: ../containers/verify.yaml

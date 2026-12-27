@@ -9,3 +9,8 @@ must_implement:
   - Wazuh_Cloud_agent_enrollment_and_detection_rules
   - reproducible_comparative_intrusion_and_resilience_tests
 note: Keep plant local process control independent of the cloud and ML inference availability.
+
+pki_transport:
+  status: implemented_requires_live_acceptance
+  entrypoint: secure/lifecycle.sh
+  note: PKI transport profile is separate from the unfinished full security scenario.

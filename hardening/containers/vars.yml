@@ -1,0 +1,23 @@
+# Local secure workload configuration. Existing Scenario 1 remains independent.
+iiot_checkout: "{{ (playbook_dir + '/../..') | realpath }}"
+iiot_pki_dir: "{{ lookup('env', 'IIOT_PKI_DIR') }}"
+iiot_devices_repo: "{{ lookup('env', 'IIOT_DEVICES_REPO') }}"
+iiot_rootful: false
+iiot_docker_prefix: >-
+  {{ ['env', '-u', 'COMPOSE_PROJECT_NAME', '-u', 'COMPOSE_PROFILES',
+       '-u', 'COMPOSE_FILE', '-u', 'COMPOSE_ENV_FILES']
+       + (['-u', 'DOCKER_CONTEXT'] if iiot_rootful else [])
+       + ['COMPOSE_DISABLE_ENV_FILE=1'] + (['DOCKER_HOST=unix:///var/run/docker.sock'] if iiot_rootful else []) }}
+iiot_compose: "{{ iiot_docker_prefix + ['docker', 'compose', '--project-directory', iiot_checkout + ''] + ['-f', iiot_checkout + '/compose.secure.yaml'] }}"
+iiot_env:
+  IIOT_PKI_DIR: "{{ iiot_pki_dir }}"
+  IIOT_DEVICES_REPO: "{{ iiot_devices_repo }}"
+  OT_OVS_BRIDGE: br-sim
+  OT_OVS_TUNNEL: vxlan0
+  IIOT_S2_VLAN: "1"
+  OT_MTU: "1446"
+  OT_OVERLAY_MQTT_HOST: 172.30.88.1
+  OT_MQTT_PORT: "1883"
+iiot_stage_dir: "{{ iiot_pki_dir }}/.container-runtime"
+iiot_runtime_helper: "{{ iiot_checkout }}/hardening/containers/runtime.py"
+iiot_stage_image: python:3.12-slim
