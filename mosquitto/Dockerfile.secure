@@ -1,10 +1,16 @@
-FROM eclipse-mosquitto:2.0
-# Keep immutable public policy out of any image-defined data/config volume.
-USER 0:0
-RUN mkdir -p /etc/iiot && chmod 0755 /etc/iiot
+FROM debian:trixie-slim
+# Use distribution-maintained Mosquitto and clients, with the same service UID
+# and immutable policy as the existing secure profile.
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends mosquitto mosquitto-clients \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupmod -g 1883 mosquitto && usermod -u 1883 -g 1883 mosquitto \
+    && install -d -m 0755 /etc/iiot \
+    && install -d -o 1883 -g 1883 -m 0750 /mosquitto/data /mosquitto/log
 COPY --chown=1883:1883 --chmod=0444 secure.conf /etc/iiot/mosquitto.conf
 COPY --chown=1883:1883 --chmod=0444 secure.acl /etc/iiot/secure.acl
 RUN sed -i 's|^acl_file /mosquitto/config/secure.acl$|acl_file /etc/iiot/secure.acl|' /etc/iiot/mosquitto.conf \
     && chown 1883:1883 /etc/iiot/mosquitto.conf \
     && chmod 0444 /etc/iiot/mosquitto.conf
 USER 1883:1883
+ENTRYPOINT ["/usr/sbin/mosquitto"]
+CMD ["-c", "/etc/iiot/mosquitto.conf"]
