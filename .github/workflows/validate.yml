@@ -15,9 +15,7 @@ jobs:
         run: |
           python -m pip install -r analytics/requirements.txt
           python -m pip install -r requirements-dev.txt
-          python -m pip install 'ansible-core>=2.17,<2.21'
-      - name: Install Docker Ansible collection
-        run: ansible-galaxy collection install -r requirements.yml
+          python -m pip install 'ansible>=11,<13' # includes compatible community.docker
       - name: Check Ansible playbook syntax
         run: |
           for playbook in cloud/playbooks/*.yaml; do
@@ -97,3 +95,4 @@ jobs:
       - name: Stop smoke-test containers
         if: always()
         run: ansible-playbook -i cloud/standalone.ini cloud/playbooks/down.yaml || true
+
