@@ -1,0 +1,25 @@
+- name: Require only local execution and explicit bundle
+  ansible.builtin.assert:
+    that:
+      - ansible_play_hosts_all == ['localhost']
+      - ansible_connection == 'local'
+      - not ansible_check_mode
+      - iiot_pki_dir is match('^/[^,\n]+$')
+      - iiot_checkout is match('^/[^,\n]+$')
+- name: Validate existing secure topology, daemon and PKI inputs
+  ansible.builtin.command:
+    argv: [bash, "{{ iiot_checkout }}/secure/lifecycle.sh", preflight]
+  changed_when: false
+- name: Render effective Compose policy (no secret values in output)
+  ansible.builtin.command:
+    argv: "{{ iiot_compose + ['config', '--format', 'json'] }}"
+  register: iiot_compose_config
+  changed_when: false
+  no_log: true
+- name: Extract and validate per-service runtime policy
+  ansible.builtin.command:
+    argv: [python3, "{{ iiot_runtime_helper }}", plan, "{{ iiot_pki_dir }}"]
+    stdin: "{{ iiot_compose_config.stdout }}"
+  register: iiot_plan
+  changed_when: false
+  no_log: true

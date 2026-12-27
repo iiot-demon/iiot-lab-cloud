@@ -18,9 +18,9 @@ preflight() {
 }
 case "${1:-}" in
   preflight) preflight ;;
-  up) preflight; "${compose[@]}" up -d --build --wait --wait-timeout 180 ;;
+  up) exec ansible-playbook -i localhost, -c local "$root/hardening/playbooks/containers-up.yaml" ;;
   verify)
-    preflight
+    ansible-playbook -i localhost, -c local "$root/hardening/playbooks/containers-verify.yaml"
     "${compose[@]}" ps
     "${compose[@]}" exec -T cloud-broker mosquitto_sub -h 127.0.0.1 -V mqttv5 -p 1883 \
       --cafile /run/iiot-pki/health/ca.pem --cert /run/iiot-pki/health/cert.pem --key /run/iiot-pki/health/key.pem \

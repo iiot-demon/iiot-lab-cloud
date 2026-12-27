@@ -1,0 +1,9 @@
+- name: Verify configured and live process hardening
+  ansible.builtin.command:
+    argv: "{{ iiot_docker_prefix + ['python3', iiot_runtime_helper, 'verify'] }}"
+    stdin: "{{ iiot_plan.stdout }}"
+  register: iiot_runtime_report
+  changed_when: false
+- name: Report runtime enforcement
+  ansible.builtin.debug:
+    var: iiot_runtime_report.stdout_lines

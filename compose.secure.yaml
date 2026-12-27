@@ -1,7 +1,24 @@
-# Scenario 2 PKI transport; use secure lifecycle only.
+# Scenario 2 PKI transport; use Ansible secure lifecycle only.
 name: iiot-cloud-s2
 services:
   cloud-broker:
+    user: "1883:1883"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+      - /mosquitto/log:rw,noexec,nosuid,nodev,size=8m,mode=0755
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
     image: eclipse-mosquitto:2.0
     restart: unless-stopped
     volumes:
@@ -9,49 +26,49 @@ services:
     - ./mosquitto/secure.conf:/mosquitto/config/mosquitto.conf:ro
     - ./mosquitto/secure.acl:/mosquitto/config/secure.acl:ro
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-broker/ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-broker/ca.pem
       target: /run/iiot-pki/broker/ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-broker/peer-ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-broker/peer-ca.pem
       target: /run/iiot-pki/broker/peer-ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-broker/cert.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-broker/cert.pem
       target: /run/iiot-pki/broker/cert.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-broker/key.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-broker/key.pem
       target: /run/iiot-pki/broker/key.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-health/ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-health/ca.pem
       target: /run/iiot-pki/health/ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-health/peer-ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-health/peer-ca.pem
       target: /run/iiot-pki/health/peer-ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-health/cert.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-health/cert.pem
       target: /run/iiot-pki/health/cert.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-health/key.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/cloud-broker/cloud-health/key.pem
       target: /run/iiot-pki/health/key.pem
       read_only: true
       bind:
@@ -85,6 +102,22 @@ services:
       retries: 5
       start_period: 5s
   node-red:
+    user: "1000:1000"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    cpus: 1.0
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
     build: ./node-red
     restart: unless-stopped
     environment:
@@ -95,49 +128,49 @@ services:
     volumes:
     - node-red-data:/data
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-nodered/ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/node-red/cloud-nodered/ca.pem
       target: /run/iiot-pki/mqtt/ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-nodered/peer-ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/node-red/cloud-nodered/peer-ca.pem
       target: /run/iiot-pki/mqtt/peer-ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-nodered/cert.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/node-red/cloud-nodered/cert.pem
       target: /run/iiot-pki/mqtt/cert.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-nodered/key.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/node-red/cloud-nodered/key.pem
       target: /run/iiot-pki/mqtt/key.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-web/ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/node-red/cloud-web/ca.pem
       target: /run/iiot-pki/web/ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-web/peer-ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/node-red/cloud-web/peer-ca.pem
       target: /run/iiot-pki/web/peer-ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-web/cert.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/node-red/cloud-web/cert.pem
       target: /run/iiot-pki/web/cert.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-web/key.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/node-red/cloud-web/key.pem
       target: /run/iiot-pki/web/key.pem
       read_only: true
       bind:
@@ -151,9 +184,28 @@ services:
     - node
     - /opt/iiot/secure-start.js
   analytics:
+    user: "21201:21201"
+    labels:
+      iiot.pki-generation: "${IIOT_RUNTIME_GENERATION:-unstaged}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
     build: ./analytics
     restart: unless-stopped
     environment:
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
       MQTT_HOST: cloud-broker
       MQTT_PORT: '1883'
       ANALYTICS_HTTP_HOST: 127.0.0.1
@@ -179,25 +231,25 @@ services:
       start_period: 40s
     volumes:
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-analytics/ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/analytics/cloud-analytics/ca.pem
       target: /run/iiot-pki/mqtt/ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-analytics/peer-ca.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/analytics/cloud-analytics/peer-ca.pem
       target: /run/iiot-pki/mqtt/peer-ca.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-analytics/cert.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/analytics/cloud-analytics/cert.pem
       target: /run/iiot-pki/mqtt/cert.pem
       read_only: true
       bind:
         create_host_path: false
     - type: bind
-      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/cloud-analytics/key.pem
+      source: ${IIOT_PKI_DIR:?set IIOT_PKI_DIR}/.container-runtime/analytics/cloud-analytics/key.pem
       target: /run/iiot-pki/mqtt/key.pem
       read_only: true
       bind:

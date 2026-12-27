@@ -6,3 +6,6 @@ stop insecure app containers before running `bash secure/lifecycle.sh up`.
 Use `preflight`, `verify` and `down` for lifecycle checks. Refer to the parent
 guide for privilege requirements, explicit bundle variables, limitations and
 safe rollback. This is not the final fully segmented security scenario.
+
+The secure up/verify lifecycle now delegates container policy to the local
+[Ansible hardening playbooks](../hardening/README.md).
