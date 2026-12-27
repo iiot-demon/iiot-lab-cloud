@@ -1,4 +1,10 @@
 FROM eclipse-mosquitto:2.0
-# Versioned non-secret configuration; leaf keys are still staged separately.
-COPY --chown=1883:1883 --chmod=0444 secure.conf /mosquitto/config/mosquitto.conf
-COPY --chown=1883:1883 --chmod=0444 secure.acl /mosquitto/config/secure.acl
+# Keep immutable public policy out of any image-defined data/config volume.
+USER 0:0
+RUN mkdir -p /etc/iiot && chmod 0755 /etc/iiot
+COPY --chown=1883:1883 --chmod=0444 secure.conf /etc/iiot/mosquitto.conf
+COPY --chown=1883:1883 --chmod=0444 secure.acl /etc/iiot/secure.acl
+RUN sed -i 's|^acl_file /mosquitto/config/secure.acl$|acl_file /etc/iiot/secure.acl|' /etc/iiot/mosquitto.conf \
+    && chown 1883:1883 /etc/iiot/mosquitto.conf \
+    && chmod 0444 /etc/iiot/mosquitto.conf
+USER 1883:1883

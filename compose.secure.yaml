@@ -23,6 +23,7 @@ services:
       context: ./mosquitto
       dockerfile: Dockerfile.secure
     image: iiot-cloud-broker-s2:local
+    command: [mosquitto, -c, /etc/iiot/mosquitto.conf]
     restart: unless-stopped
     volumes:
     - mqtt-data:/mosquitto/data
